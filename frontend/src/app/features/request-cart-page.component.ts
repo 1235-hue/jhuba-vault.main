@@ -8,7 +8,7 @@ import { PageHeaderComponent } from '../shared/page-header.component';
 @Component({
   selector: 'jhub-request-cart-page',
   standalone: true,
-  imports: [RouterLink, EmptyStateComponent, PageHeaderComponent],
+  imports: [RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './request-cart-page.component.html',
   styleUrl: './request-cart-page.component.css'

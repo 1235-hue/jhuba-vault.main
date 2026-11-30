@@ -1,152 +1,484 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { AdminService } from '../core/api.service';
-import { Role, User } from '../core/models';
-import { ToastService } from '../core/toast.service';
-import { EmptyStateComponent } from '../shared/empty-state.component';
-import { ModalComponent } from '../shared/modal.component';
-import { PageHeaderComponent } from '../shared/page-header.component';
-import { initials as makeInitials } from '../shared/format';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  inject,
+  signal
+} from '@angular/core';
 
-type UserRoleFilter = 'ALL' | Role;
-type UserDialogMode = 'view' | 'edit' | null;
-interface UserDraft {
-  fullName: string;
-  phoneNumber: string;
-  department: string;
-  role: Role;
-}
+import { AdminService } from '../core/api.service';
+import { User } from '../core/models';
 
 @Component({
   selector: 'jhub-admin-users-page',
   standalone: true,
-  imports: [DatePipe, FormsModule, EmptyStateComponent, ModalComponent, PageHeaderComponent],
+  imports: [DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  templateUrl: './admin-users-page.component.html',
-  styleUrl: './admin-users-page.component.css'
+
+  template: `
+    <main class="users-page page-width">
+
+      <!-- HEADER -->
+      <div class="heading">
+
+        <div>
+
+          <p class="eyebrow">
+            ADMINISTRATION / USERS
+          </p>
+
+          <h1>
+            Innovator <em>directory.</em>
+          </h1>
+
+          <p>
+            Accounts currently registered with the Vault.
+          </p>
+
+        </div>
+
+      </div>
+
+
+      <!-- LOADING -->
+      @if (loading()) {
+
+        <div class="state">
+          Loading users…
+        </div>
+
+      }
+
+      <!-- ERROR -->
+      @else if (error()) {
+
+        <div
+          class="state error"
+          role="alert">
+
+          {{ error() }}
+
+        </div>
+
+      }
+
+      <!-- EMPTY -->
+      @else if (!users().length) {
+
+        <div class="state">
+
+          No users are registered yet.
+
+        </div>
+
+      }
+
+      <!-- USERS -->
+      @else {
+
+        <section class="user-list">
+
+          <!-- HEADER ROW -->
+          <div class="user-header">
+
+            <span>
+              USER
+            </span>
+
+            <span>
+              ROLE
+            </span>
+
+            <span>
+              REGISTERED
+            </span>
+
+          </div>
+
+
+          <!-- USER ROWS -->
+          @for (
+            user of users();
+            track user.id
+          ) {
+
+            <article class="user-row">
+
+              <div class="user-details">
+
+                <strong>
+                  {{ user.fullName }}
+                </strong>
+
+                <small>
+                  {{ user.email }}
+                </small>
+
+                <small>
+                  ID: {{ user.identificationId }}
+                </small>
+
+              </div>
+
+
+              <span
+                class="role"
+                [class.admin]="user.role === 'ADMIN'"
+                [class.innovator]="user.role === 'INNOVATOR'">
+
+                {{ user.role }}
+
+              </span>
+
+
+              <span class="date">
+
+                {{ user.createdAt | date:'d MMM yyyy' }}
+
+              </span>
+
+            </article>
+
+          }
+
+        </section>
+
+      }
+
+    </main>
+  `,
+
+  styles: [`
+
+    :host {
+      display: block;
+    }
+
+
+    /* PAGE */
+
+    .page-width {
+      width: min(
+        1100px,
+        calc(100% - 48px)
+      );
+
+      margin: 0 auto;
+    }
+
+
+    .users-page {
+      padding: 60px 0 110px;
+    }
+
+
+    /* HEADER */
+
+    .heading {
+      margin-bottom: 32px;
+    }
+
+
+    .eyebrow {
+      color: #3ea945;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      margin: 0 0 16px;
+    }
+
+
+    .heading h1 {
+      font:
+        400
+        clamp(42px, 5vw, 60px)
+        / 1.05
+        Georgia,
+        serif;
+
+      color: #262571;
+      margin: 0;
+    }
+
+
+    .heading h1 em {
+      color: #3ea945;
+      font-style: italic;
+    }
+
+
+    .heading p:last-child {
+      color: #667083;
+      font-size: 13px;
+      margin-top: 12px;
+    }
+
+
+    /* STATES */
+
+    .state {
+      background: #fff;
+      border: 1px solid #e6e8ee;
+      padding: 35px;
+      color: #667083;
+      font-size: 12px;
+    }
+
+
+    .state.error {
+      color: #a51f20;
+      border-color: #efd0d0;
+      background: #fffafa;
+    }
+
+
+    /* USER LIST */
+
+    .user-list {
+      background: #fff;
+      border: 1px solid #e6e8ee;
+    }
+
+
+    /* HEADER */
+
+    .user-header {
+      display: grid;
+
+      grid-template-columns:
+        2fr
+        1fr
+        1fr;
+
+      gap: 20px;
+
+      padding: 13px 24px;
+
+      background: #f7f8fa;
+
+      border-bottom:
+        1px solid
+        #e6e8ee;
+
+      color: #7c8492;
+
+      font-size: 9px;
+
+      font-weight: 800;
+
+      letter-spacing: 1.5px;
+    }
+
+
+    /* USER */
+
+    .user-row {
+      display: grid;
+
+      grid-template-columns:
+        2fr
+        1fr
+        1fr;
+
+      align-items: center;
+
+      gap: 20px;
+
+      padding: 20px 24px;
+
+      border-bottom:
+        1px solid
+        #edf0f4;
+
+      font-size: 12px;
+
+      color: #667083;
+    }
+
+
+    .user-row:last-child {
+      border-bottom: 0;
+    }
+
+
+    /* DETAILS */
+
+    .user-details {
+      min-width: 0;
+    }
+
+
+    .user-details strong {
+      display: block;
+
+      color: #262571;
+
+      font-size: 14px;
+
+      font-weight: 700;
+
+      margin-bottom: 6px;
+    }
+
+
+    .user-details small {
+      display: block;
+
+      color: #7c8492;
+
+      font-size: 10px;
+
+      line-height: 1.5;
+    }
+
+
+    /* ROLE */
+
+    .role {
+      display: inline-block;
+
+      width: fit-content;
+
+      padding: 6px 9px;
+
+      background: #f1f2f6;
+
+      color: #667083;
+
+      font-size: 9px;
+
+      font-weight: 800;
+
+      letter-spacing: 1px;
+    }
+
+
+    .role.innovator {
+      background: #edf8ee;
+      color: #3ea945;
+    }
+
+
+    .role.admin {
+      background: #eeeeff;
+      color: #262571;
+    }
+
+
+    /* DATE */
+
+    .date {
+      color: #667083;
+
+      font-size: 11px;
+    }
+
+
+    /* MOBILE */
+
+    @media (max-width: 700px) {
+
+      .page-width {
+        width:
+          calc(100% - 30px);
+      }
+
+
+      .users-page {
+        padding:
+          40px 0 80px;
+      }
+
+
+      .user-header {
+        display: none;
+      }
+
+
+      .user-row {
+        grid-template-columns: 1fr;
+
+        gap: 12px;
+
+        padding: 18px;
+      }
+
+
+      .role {
+        width: fit-content;
+      }
+
+
+      .date {
+        font-size: 10px;
+      }
+
+    }
+
+  `]
 })
 export class AdminUsersPageComponent {
-  protected readonly Role = Role;
-  private readonly service = inject(AdminService);
-  private readonly toast = inject(ToastService);
-  protected readonly users = signal<User[]>([]);
-  protected readonly loading = signal(true);
-  protected readonly error = signal<string | null>(null);
-  protected readonly search = signal('');
-  protected readonly roleFilter = signal<UserRoleFilter>('ALL');
-  protected readonly page = signal(1);
-  protected readonly pageSize = signal(10);
-  protected readonly dialogMode = signal<UserDialogMode>(null);
-  protected readonly selectedUser = signal<User | null>(null);
-  protected readonly saving = signal(false);
-  protected readonly formError = signal('');
-  protected draft: UserDraft = this.emptyDraft();
 
-  protected readonly filteredUsers = computed(() => {
-    const query = this.search().trim().toLowerCase();
-    const role = this.roleFilter();
-    return this.users().filter(user => {
-      const matchesSearch = !query || `${user.fullName} ${user.email} ${user.phoneNumber} ${user.identificationId} ${user.role}`.toLowerCase().includes(query);
-      return matchesSearch && (role === 'ALL' || user.role === role);
-    });
-  });
-  protected readonly pageCount = computed(() => Math.max(1, Math.ceil(this.filteredUsers().length / this.pageSize())));
-  protected readonly pageUsers = computed(() => {
-    const start = (this.page() - 1) * this.pageSize();
-    return this.filteredUsers().slice(start, start + this.pageSize());
-  });
-  protected readonly showingStart = computed(() => this.filteredUsers().length ? (this.page() - 1) * this.pageSize() + 1 : 0);
-  protected readonly showingEnd = computed(() => Math.min(this.page() * this.pageSize(), this.filteredUsers().length));
-  protected readonly adminsCount = computed(() => this.users().filter(user => user.role === Role.ADMIN).length);
-  protected readonly innovatorsCount = computed(() => this.users().filter(user => user.role === Role.INNOVATOR).length);
+  private readonly service =
+    inject(AdminService);
+
+
+  protected readonly users =
+    signal<User[]>([]);
+
+
+  protected readonly loading =
+    signal(true);
+
+
+  protected readonly error =
+    signal<string | null>(null);
+
 
   constructor() {
+
     this.loadUsers();
+
   }
 
-  protected loadUsers(): void {
+
+  private loadUsers(): void {
+
     this.loading.set(true);
+
     this.error.set(null);
-    this.service.users().subscribe({
-      next: users => {
-        this.users.set(users);
-        this.page.set(1);
-        this.loading.set(false);
-      },
-      error: () => {
-        this.error.set('Unable to load the user directory.');
-        this.loading.set(false);
-      }
-    });
+
+
+    this.service
+      .users()
+      .subscribe({
+
+        next: users => {
+
+          this.users.set(users);
+
+          this.loading.set(false);
+
+        },
+
+
+        error: error => {
+
+          console.error(
+            'Unable to load users:',
+            error
+          );
+
+          this.error.set(
+            'Unable to load the user directory.'
+          );
+
+          this.loading.set(false);
+
+        }
+
+      });
+
   }
 
-  protected setSearch(value: string): void {
-    this.search.set(value);
-    this.page.set(1);
-  }
-
-  protected setRoleFilter(value: UserRoleFilter): void {
-    this.roleFilter.set(value);
-    this.page.set(1);
-  }
-
-  protected setPage(value: number): void {
-    this.page.set(Math.min(this.pageCount(), Math.max(1, value)));
-  }
-
-  protected setPageSize(value: number): void {
-    this.pageSize.set(Number(value));
-    this.page.set(1);
-  }
-
-  protected clearFilters(): void {
-    this.search.set('');
-    this.roleFilter.set('ALL');
-    this.page.set(1);
-  }
-
-  protected readonly initials = (name: string) => makeInitials(name);
-
-  protected viewUser(user: User): void {
-    this.selectedUser.set(user);
-    this.dialogMode.set('view');
-  }
-
-  protected editUser(user: User): void {
-    this.selectedUser.set(user);
-    this.draft = { fullName: user.fullName, phoneNumber: user.phoneNumber, department: user.department ?? '', role: user.role };
-    this.formError.set('');
-    this.dialogMode.set('edit');
-  }
-
-  protected closeDialog(): void {
-    if (this.saving()) return;
-    this.dialogMode.set(null);
-    this.selectedUser.set(null);
-    this.formError.set('');
-  }
-
-  protected saveUser(): void {
-    const user = this.selectedUser();
-    if (!user || this.saving()) return;
-    this.saving.set(true);
-    this.formError.set('');
-    this.service.updateUser(user.id, this.draft).subscribe({
-      next: updated => {
-        this.users.update(users => users.map(entry => entry.id === updated.id ? updated : entry));
-        this.toast.success(`${updated.fullName}’s details were updated.`, 'User updated');
-        this.saving.set(false);
-        this.closeDialog();
-      },
-      error: error => {
-        this.formError.set(error?.error?.message ?? 'Unable to save user details. Please try again.');
-        this.saving.set(false);
-      }
-    });
-  }
-
-  private emptyDraft(): UserDraft {
-    return { fullName: '', phoneNumber: '', department: '', role: Role.INNOVATOR };
-  }
 }

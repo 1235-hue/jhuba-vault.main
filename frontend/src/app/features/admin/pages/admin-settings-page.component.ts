@@ -1,9 +1,9 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { AdminService } from '../core/api.service';
-import { AuditLog } from '../core/models';
-import { PageHeaderComponent } from '../shared/page-header.component';
+import { AdminService } from '../data-access/admin.service';
+import { AuditLog } from '../../../core/models';
+import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 
 @Component({
   selector: 'jhub-admin-settings-page',

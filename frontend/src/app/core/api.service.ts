@@ -1,8 +1,11 @@
-import { InjectionToken, Injectable, inject } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpEvent, HttpParams } from '@angular/common/http';
-import { EMPTY, expand, map, Observable, reduce } from 'rxjs';
-import { Asset, AssetCategory, AssetRequest, AuditLog, RequestStatus, TeamMember, User } from './models';
+import { InjectionToken } from '@angular/core';
+import { Observable } from 'rxjs';
+import { map } from 'rxjs';
+import { Asset, AssetCategory, AssetRequest, AuditLog, SupportCategory, SupportPriority, SupportProject, SupportRequest, SupportStatus, TeamMember, User } from './models';
 
+const API_URL = '/api';
 export const API_BASE_URL = new InjectionToken<string>('API_BASE_URL', {
   providedIn: 'root',
   factory: () => '/api'
@@ -46,9 +49,7 @@ export interface AssetImportResult {
 export interface AuthCredentials { email: string; password: string; }
 export interface RegistrationData extends AuthCredentials { fullName: string; phoneNumber: string; identificationId: string; department?: string; }
 export interface AuthResponse { user: User; token: string; }
-export interface HealthStatus { status: 'ok'; service: string; }
-export interface AdminRequestCounts extends Record<RequestStatus, number> { total: number; }
-export interface AdminRequestPage { items: AssetRequest[]; page: number; limit: number; total: number; totalPages: number; statusCounts?: AdminRequestCounts; }
+export interface AdminRequestPage { items: AssetRequest[]; page: number; limit: number; total: number; totalPages: number; }
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -90,41 +91,42 @@ export class AssetService {
 @Injectable({ providedIn: 'root' })
 export class RequestService {
   private readonly http = inject(HttpClient);
-  private readonly apiUrl = inject(API_BASE_URL);
-  listMine(limit?: number): Observable<AssetRequest[]> {
-    const params = limit ? new HttpParams().set('limit', limit) : undefined;
-    return this.http.get<ApiResponse<{ items: AssetRequest[] }>>(`${this.apiUrl}/requests`, { params }).pipe(map(response => response.data.items));
-  }
-  listAllMine(limit = 100): Observable<AssetRequest[]> {
-    const loadPage = (page: number) => this.http.get<ApiResponse<{ items: AssetRequest[]; page: number; totalPages: number }>>(
-      `${this.apiUrl}/requests`,
-      { params: new HttpParams().set('page', page).set('limit', limit) }
-    );
-    return loadPage(1).pipe(
-      expand(response => response.data.page < response.data.totalPages ? loadPage(response.data.page + 1) : EMPTY),
-      map(response => response.data.items),
-      reduce((allRequests, pageRequests) => [...allRequests, ...pageRequests], [] as AssetRequest[])
-    );
-  }
-  getById(id: string): Observable<AssetRequest> { return this.http.get<ApiResponse<AssetRequest>>(`${this.apiUrl}/requests/${id}`).pipe(map(response => response.data)); }
-  create(request: { projectName: string; projectAbstract: string; loanDays: number; startDate: string; items: Array<{ assetId: string; quantity: number }>; teamMembers: Array<Omit<TeamMember, 'id' | 'requestId' | 'name' | 'role'>> }): Observable<AssetRequest> { return this.http.post<ApiResponse<AssetRequest>>(`${this.apiUrl}/requests`, request).pipe(map(response => response.data)); }
-  createAdmin(request: { innovatorId: string; projectName: string; projectAbstract: string; loanDays: number; startDate: string; items: Array<{ assetId: string; quantity: number }>; teamMembers: Array<Omit<TeamMember, 'id' | 'requestId' | 'name' | 'role'>> }): Observable<AssetRequest> { return this.http.post<ApiResponse<AssetRequest>>(`${this.apiUrl}/admin/requests`, request).pipe(map(response => response.data)); }
-  update(id: string, request: Partial<AssetRequest>): Observable<AssetRequest> { return this.http.patch<ApiResponse<AssetRequest>>(`${this.apiUrl}/requests/${id}`, request).pipe(map(response => response.data)); }
-  approve(id: string): Observable<AssetRequest> { return this.http.patch<ApiResponse<AssetRequest>>(`${this.apiUrl}/admin/requests/${id}/approve`, {}).pipe(map(response => response.data)); }
-  reject(id: string, rejectionReason: string): Observable<AssetRequest> { return this.http.patch<ApiResponse<AssetRequest>>(`${this.apiUrl}/admin/requests/${id}/reject`, { rejectionReason }).pipe(map(response => response.data)); }
-  checkout(id: string): Observable<AssetRequest> { return this.http.patch<ApiResponse<AssetRequest>>(`${this.apiUrl}/admin/requests/${id}/checkout`, {}).pipe(map(response => response.data)); }
-  returnAsset(id: string): Observable<AssetRequest> { return this.http.patch<ApiResponse<AssetRequest>>(`${this.apiUrl}/admin/requests/${id}/return`, {}).pipe(map(response => response.data)); }
+  listMine(): Observable<AssetRequest[]> { return this.http.get<ApiResponse<{ items: AssetRequest[] }>>(`${API_URL}/requests`).pipe(map(response => response.data.items)); }
+  getById(id: string): Observable<AssetRequest> { return this.http.get<ApiResponse<AssetRequest>>(`${API_URL}/requests/${id}`).pipe(map(response => response.data)); }
+  create(request: { projectName: string; projectAbstract: string; loanDays: number; startDate: string; items: Array<{ assetId: string; quantity: number }>; teamMembers: Array<Omit<TeamMember, 'id' | 'requestId' | 'name' | 'role'>> }): Observable<AssetRequest> { return this.http.post<ApiResponse<AssetRequest>>(`${API_URL}/requests`, request).pipe(map(response => response.data)); }
+  update(id: string, request: Partial<AssetRequest>): Observable<AssetRequest> { return this.http.patch<ApiResponse<AssetRequest>>(`${API_URL}/requests/${id}`, request).pipe(map(response => response.data)); }
+  approve(id: string): Observable<AssetRequest> { return this.http.patch<ApiResponse<AssetRequest>>(`${API_URL}/admin/requests/${id}/approve`, {}).pipe(map(response => response.data)); }
+  reject(id: string, rejectionReason: string): Observable<AssetRequest> { return this.http.patch<ApiResponse<AssetRequest>>(`${API_URL}/admin/requests/${id}/reject`, { rejectionReason }).pipe(map(response => response.data)); }
+  checkout(id: string): Observable<AssetRequest> { return this.http.patch<ApiResponse<AssetRequest>>(`${API_URL}/admin/requests/${id}/checkout`, {}).pipe(map(response => response.data)); }
+  returnAsset(id: string): Observable<AssetRequest> { return this.http.patch<ApiResponse<AssetRequest>>(`${API_URL}/admin/requests/${id}/return`, {}).pipe(map(response => response.data)); }
   listAdmin(filters?: { search?: string; status?: string }): Observable<AssetRequest[]> { return this.listAdminPage(filters).pipe(map(response => response.items)); }
-  listAdminPage(filters?: { search?: string; status?: string; page?: number; limit?: number; dateFrom?: string; dateTo?: string }): Observable<AdminRequestPage> {
+  listAdminPage(filters?: { search?: string; status?: string; page?: number; limit?: number }): Observable<AdminRequestPage> {
     let params = new HttpParams();
     if (filters?.search) params = params.set('search', filters.search);
     if (filters?.status) params = params.set('status', filters.status);
     if (filters?.page) params = params.set('page', filters.page);
     if (filters?.limit) params = params.set('limit', filters.limit);
-    if (filters?.dateFrom) params = params.set('dateFrom', filters.dateFrom);
-    if (filters?.dateTo) params = params.set('dateTo', filters.dateTo);
-    return this.http.get<ApiResponse<AdminRequestPage>>(    `${this.apiUrl}/admin/requests`, { params }).pipe(map(response => response.data));
+    return this.http.get<ApiResponse<AdminRequestPage>>(`${API_URL}/admin/requests`, { params }).pipe(map(response => response.data));
   }
+}
+
+@Injectable({ providedIn: 'root' })
+export class SupportService {
+  private readonly http = inject(HttpClient);
+  listProjects(): Observable<SupportProject[]> { return this.http.get<ApiResponse<SupportProject[]>>(`${API_URL}/support/projects`).pipe(map(response => response.data)); }
+  createProject(name: string): Observable<SupportProject> { return this.http.post<ApiResponse<SupportProject>>(`${API_URL}/support/projects`, { name }).pipe(map(response => response.data)); }
+  listMine(): Observable<SupportRequest[]> { return this.http.get<ApiResponse<SupportRequest[]>>(`${API_URL}/support/requests`).pipe(map(response => response.data)); }
+  listAdmin(filters?: { status?: SupportStatus; category?: SupportCategory; search?: string }): Observable<SupportRequest[]> {
+    let params = new HttpParams();
+    if (filters?.status) params = params.set('status', filters.status);
+    if (filters?.category) params = params.set('category', filters.category);
+    if (filters?.search) params = params.set('search', filters.search);
+    return this.http.get<ApiResponse<SupportRequest[]>>(`${API_URL}/admin/support/requests`, { params }).pipe(map(response => response.data));
+  }
+  get(id: string): Observable<SupportRequest> { return this.http.get<ApiResponse<SupportRequest>>(`${API_URL}/support/requests/${id}`).pipe(map(response => response.data)); }
+  create(input: { category: SupportCategory; priority?: SupportPriority; title: string; description: string; projectId: string; details?: Record<string, string> }): Observable<SupportRequest> { return this.http.post<ApiResponse<SupportRequest>>(`${API_URL}/support/requests`, input).pipe(map(response => response.data)); }
+  reply(id: string, message: string, internalOnly = false): Observable<SupportRequest> { return this.http.post<ApiResponse<SupportRequest>>(`${API_URL}/support/requests/${id}/replies`, { message, internalOnly }).pipe(map(response => response.data)); }
+  updateStatus(id: string, input: { status: SupportStatus; declineReason?: string; deferReason?: string; deliverySummary?: string; actualOutcome?: string }): Observable<SupportRequest> { return this.http.patch<ApiResponse<SupportRequest>>(`${API_URL}/admin/support/requests/${id}/status`, input).pipe(map(response => response.data)); }
 }
 
 @Injectable({ providedIn: 'root' })
@@ -138,86 +140,10 @@ export class ProfileService {
 @Injectable({ providedIn: 'root' })
 export class AdminService {
   private readonly http = inject(HttpClient);
-  private readonly apiUrl = inject(API_BASE_URL);
-  dashboard(): Observable<AdminDashboard> { return this.http.get<ApiResponse<AdminDashboard>>(`${this.apiUrl}/admin/dashboard`).pipe(map(response => response.data)); }
-  health(): Observable<HealthStatus> { return this.http.get<ApiResponse<HealthStatus>>(`${this.apiUrl}/health`).pipe(map(response => response.data)); }
-  search(query: string): Observable<AdminSearchResult[]> { return this.http.get<ApiResponse<AdminSearchResult[]>>(`${this.apiUrl}/admin/search`, { params: { q: query } }).pipe(map(response => response.data)); }
-  users(): Observable<User[]> { return this.http.get<ApiResponse<User[]>>(`${this.apiUrl}/admin/users`).pipe(map(response => response.data)); }
-  updateUser(id: string, user: Pick<User, 'fullName' | 'phoneNumber' | 'department' | 'role'>): Observable<User> { return this.http.patch<ApiResponse<User>>(`${this.apiUrl}/admin/users/${id}`, user).pipe(map(response => response.data)); }
-  inventory(): Observable<Asset[]> { return this.http.get<ApiResponse<Asset[]>>(`${this.apiUrl}/admin/inventory`).pipe(map(response => response.data)); }
-  auditLog(): Observable<AuditLog[]> { return this.http.get<ApiResponse<AuditLog[]>>(`${this.apiUrl}/admin/audit`).pipe(map(response => response.data)); }
+  dashboard(): Observable<AdminDashboard> { return this.http.get<ApiResponse<AdminDashboard>>(`${API_URL}/admin/dashboard`).pipe(map(response => response.data)); }
+  users(): Observable<User[]> { return this.http.get<ApiResponse<User[]>>(`${API_URL}/admin/users`).pipe(map(response => response.data)); }
+  inventory(): Observable<Asset[]> { return this.http.get<ApiResponse<Asset[]>>(`${API_URL}/admin/inventory`).pipe(map(response => response.data)); }
+  auditLog(): Observable<AuditLog[]> { return this.http.get<ApiResponse<AuditLog[]>>(`${API_URL}/admin/audit`).pipe(map(response => response.data)); }
 }
 
-export interface AdminDashboard {
-  totalAssets: number;
-  availableInventory: number;
-  checkedOutInventory: number;
-  pendingRequests: number;
-  approvedRequests: number;
-  checkedOutRequests: number;
-  returnedRequests: number;
-  overdueRequests: number;
-  users: number;
-  categoryDistribution: Array<{ category: AssetCategory; quantity: number }>;
-  requestActivity: Array<{ month: string; total: number; pending: number; approved: number; rejected: number; checkedOut: number; returned: number; overdue: number }>;
-  recentRequests: AssetRequest[];
-  recentActivity: AuditLog[];
-}
-export interface AdminSearchResult { type: 'asset' | 'request' | 'user'; id: string; label: string; detail: string; href: string; }
-
-export type AskHubChatMessage = { role: 'user' | 'assistant'; content: string; };
-export interface AskHubPreparedRequest {
-  request: {
-    projectName: string;
-    projectAbstract: string;
-    loanDays: number;
-    startDate: string;
-    items: Array<{ assetId: string; quantity: number }>;
-    teamMembers: Array<{
-      fullName: string;
-      email: string;
-      phoneNumber: string;
-      studentOrIdNo: string;
-      roleInProject: string;
-    }>;
-  };
-  assets: Asset[];
-}
-export interface AskHubRequestResult {
-  id: string;
-  projectName: string;
-  status: RequestStatus;
-  createdAt: string;
-  requestItems: Array<{ quantity: number; asset: Pick<Asset, 'id' | 'name' | 'assetTag'> }>;
-}
-export type AskHubNavigationIntent =
-  | 'dashboard'
-  | 'catalogue'
-  | 'request_cart'
-  | 'my_requests'
-  | 'profile'
-  | 'admin_dashboard'
-  | 'admin_requests'
-  | 'admin_assets'
-  | 'admin_inventory'
-  | 'admin_users'
-  | 'admin_audit_log'
-  | 'admin_settings';
-export type AskHubToolResult =
-  | { type: 'inventory'; items: Asset[] }
-  | { type: 'requests'; items: AskHubRequestResult[] }
-  | { type: 'request'; item: AskHubRequestResult }
-  | { type: 'prepared_request'; item: AskHubPreparedRequest }
-  | { type: 'navigation'; intent: AskHubNavigationIntent; label: string }
-  | { type: 'error'; tool: string; message: string };
-export interface AskHubChatResponse { reply: string; results: AskHubToolResult[]; }
-
-@Injectable({ providedIn: 'root' })
-export class AskHubService {
-  private readonly http = inject(HttpClient);
-  private readonly apiUrl = inject(API_BASE_URL);
-  chat(messages: AskHubChatMessage[]): Observable<AskHubChatResponse> {
-    return this.http.post<ApiResponse<AskHubChatResponse>>(`${this.apiUrl}/ai/chat`, { messages })
-      .pipe(map(response => response.data));
-  }
-}
+export interface AdminDashboard { totalAssets: number; availableInventory: number; pendingRequests: number; approvedRequests: number; checkedOutRequests: number; returnedRequests: number; overdueRequests: number; users: number; }

@@ -1,21 +1,18 @@
-import { ChangeDetectionStrategy, Component, ElementRef, HostListener, PLATFORM_ID, computed, inject, signal } from '@angular/core';
-import { isPlatformBrowser } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 import { Role } from './core/models';
-import { AuthStore } from './state/auth.store';
-import { RequestStore } from './state/request.store';
-import { GlobalSearchComponent } from './shared/global-search.component';
-import { OverlayHostComponent } from './shared/overlay-host.component';
-import { initials } from './shared/format';
-import { AskHubComponent } from './features/ask-hub.component';
+import { AuthStore } from './features/auth/data-access/auth.store';
+import { RequestStore } from './features/requests/data-access/request.store';
+import { GlobalSearchComponent } from './shared/ui/global-search.component';
+import { OverlayHostComponent } from './shared/ui/overlay-host.component';
+import { BrandLogoComponent } from './shared/ui/brand-logo.component';
 
 interface NavItem {
   label: string;
   icon: string;
   link: string;
-  /** Extra path prefixes that should keep this item highlighted. */
   also?: string[];
 }
 
@@ -24,8 +21,15 @@ interface NavGroup {
   items: NavItem[];
 }
 
+type Layout = 'bare' | 'public' | 'app';
+
 const ADMIN_NAV: NavGroup[] = [
-  { items: [{ label: 'Dashboard', icon: 'pi-th-large', link: '/admin/dashboard' }] },
+  {
+    items: [
+      { label: 'Dashboard', icon: 'pi-th-large', link: '/admin/dashboard' },
+      { label: 'Support Hub', icon: 'pi-headphones', link: '/app/innovation-support' }
+    ]
+  },
   {
     heading: 'Operations',
     items: [
@@ -39,6 +43,7 @@ const ADMIN_NAV: NavGroup[] = [
     items: [
       { label: 'Users', icon: 'pi-users', link: '/admin/users' },
       { label: 'Audit log', icon: 'pi-history', link: '/admin/audit-log' },
+      { label: 'Support Hub', icon: 'pi-question-circle', link: '/support' },
       { label: 'Settings', icon: 'pi-cog', link: '/admin/settings' }
     ]
   }
@@ -48,7 +53,8 @@ const INNOVATOR_NAV: NavGroup[] = [
   {
     items: [
       { label: 'Dashboard', icon: 'pi-th-large', link: '/app/dashboard' },
-      { label: 'Catalogue', icon: 'pi-box', link: '/catalogue', also: ['/assets/'] }
+      { label: 'Catalogue', icon: 'pi-box', link: '/catalogue', also: ['/assets/'] },
+      { label: 'Support Hub', icon: 'pi-headphones', link: '/app/innovation-support' }
     ]
   },
   {
@@ -58,15 +64,16 @@ const INNOVATOR_NAV: NavGroup[] = [
       { label: 'Active loans', icon: 'pi-clock', link: '/app/loans' }
     ]
   },
-  { heading: 'Account', items: [{ label: 'Profile', icon: 'pi-user', link: '/app/profile' }] }
+  { heading: 'Account', items: [
+    { label: 'Profile', icon: 'pi-user', link: '/app/profile' },
+    { label: 'Support Hub', icon: 'pi-question-circle', link: '/support' }
+  ] }
 ];
-
-type Layout = 'bare' | 'public' | 'app';
 
 @Component({
   selector: 'jhub-root',
   standalone: true,
-  imports: [RouterLink, RouterOutlet, GlobalSearchComponent, OverlayHostComponent, AskHubComponent],
+  imports: [RouterLink, RouterOutlet, GlobalSearchComponent, OverlayHostComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './app.component.html',
   styleUrl: './app.component.css'
@@ -75,13 +82,11 @@ export class AppComponent {
   protected readonly auth = inject(AuthStore);
   protected readonly cart = inject(RequestStore);
   private readonly router = inject(Router);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly platformId = inject(PLATFORM_ID);
-
+  private readonly host = inject(ElementRef<HTMLElement>);
+  protected readonly Role = Role;
+  protected readonly year = new Date().getFullYear();
   protected readonly menuOpen = signal(false);
   protected readonly userMenuOpen = signal(false);
-  protected readonly year = new Date().getFullYear();
-  protected readonly initials = initials;
 
   private readonly url = toSignal(
     this.router.events.pipe(
@@ -93,39 +98,43 @@ export class AppComponent {
   );
 
   protected readonly path = computed(() => this.url().split(/[?#]/)[0].replace(/(.)\/$/, '$1'));
-
-  /** True once we know (or strongly expect) the visitor is signed in. */
-  private readonly hasSession = computed(
-    () => !!this.auth.user() || (isPlatformBrowser(this.platformId) && !this.auth.isHydrated() && !!localStorage.getItem('jhub_access_token'))
-  );
-
+  protected readonly isAdmin = computed(() => this.auth.user()?.role === Role.ADMIN);
+  protected readonly isAuthRoute = computed(() => ['/auth/login', '/auth/register', '/admin/login'].includes(this.path()));
+  protected readonly navGroups = computed(() => this.isAdmin() ? ADMIN_NAV : INNOVATOR_NAV);
   protected readonly layout = computed<Layout>(() => {
     const path = this.path();
     if (path.startsWith('/auth/') || path === '/admin/login') return 'bare';
     if (path.startsWith('/app/') || path.startsWith('/admin/') || path === '/requests') return 'app';
-    if (this.hasSession() && (path === '/catalogue' || path.startsWith('/assets/'))) return 'app';
+    if (this.auth.user() && (path === '/catalogue' || path === '/support' || path.startsWith('/assets/'))) return 'app';
     return 'public';
   });
 
-  protected readonly isAdmin = computed(() => this.auth.user()?.role === Role.ADMIN || (!this.auth.user() && this.path().startsWith('/admin/')));
-  protected readonly navGroups = computed(() => (this.isAdmin() ? ADMIN_NAV : INNOVATOR_NAV));
-  protected readonly homeLink = computed(() => (this.isAdmin() ? '/admin/dashboard' : '/app/dashboard'));
-  protected readonly dashboardLink = computed(() => (this.auth.isAdmin() ? '/admin/dashboard' : '/app/dashboard'));
-  protected readonly Role = Role;
-
   constructor() {
     this.auth.hydrate().subscribe();
-    this.router.events.pipe(filter(event => event instanceof NavigationEnd)).subscribe(() => {
+    effect(() => {
+      this.url();
       this.menuOpen.set(false);
       this.userMenuOpen.set(false);
     });
   }
 
+  protected dashboardLink(): string {
+    return this.isAdmin() ? '/admin/dashboard' : '/app/dashboard';
+  }
+
+  protected homeLink(): string {
+    return this.auth.user() ? this.dashboardLink() : '/';
+  }
+
   protected isActive(item: NavItem): boolean {
     const path = this.path();
     if (path === item.link) return true;
-    return (item.also ?? []).some(prefix => (prefix.endsWith('/') ? path.startsWith(prefix) : path === prefix)) ||
+    return (item.also ?? []).some(prefix => prefix.endsWith('/') ? path.startsWith(prefix) : path === prefix) ||
       (item.link !== '/admin/dashboard' && item.link !== '/app/dashboard' && path.startsWith(item.link + '/'));
+  }
+
+  protected initials(name: string): string {
+    return name.trim().split(/\s+/).slice(0, 2).map(part => part.charAt(0)).join('').toUpperCase() || '?';
   }
 
   protected signOut(): void {
@@ -133,22 +142,8 @@ export class AppComponent {
     this.auth.signOut();
   }
 
-  protected closeMenu(): void {
-    this.menuOpen.set(false);
-  }
-
-  @HostListener('document:click', ['$event'])
   protected onDocumentClick(event: MouseEvent): void {
-    const target = event.target as Node;
-    const userMenu = this.host.nativeElement.querySelector('.user-menu');
-    const navigation = this.host.nativeElement.querySelector('.public-header, .sidebar');
-    if (userMenu && !userMenu.contains(target)) this.userMenuOpen.set(false);
-    if (navigation && !navigation.contains(target)) this.menuOpen.set(false);
-  }
-
-  @HostListener('document:keydown.escape')
-  protected onEscape(): void {
-    this.userMenuOpen.set(false);
-    this.menuOpen.set(false);
+    const menu = this.host.nativeElement.querySelector('.user-menu');
+    if (menu && !menu.contains(event.target as Node)) this.userMenuOpen.set(false);
   }
 }

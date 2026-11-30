@@ -1,14 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AssetService } from '../core/api.service';
-import { Asset, AssetCategory } from '../core/models';
-import { AssetStore } from '../state/asset.store';
-import { ConfirmService } from '../core/confirm.service';
-import { ToastService } from '../core/toast.service';
-import { EmptyStateComponent } from '../shared/empty-state.component';
-import { ModalComponent } from '../shared/modal.component';
-import { PageHeaderComponent } from '../shared/page-header.component';
-import { CATEGORY_META, CATEGORY_ORDER, categoryIcon as iconFor, categoryLabel as labelFor, formatKsh } from '../shared/format';
+import { AssetService } from '../../catalogue/data-access/asset.service';
+import { Asset, AssetCategory } from '../../../core/models';
+import { AssetStore } from '../../catalogue/data-access/asset.store';
+import { ConfirmService } from '../../../core/confirm.service';
+import { ToastService } from '../../../core/toast.service';
+import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
+import { ModalComponent } from '../../../shared/ui/modal.component';
+import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
+import { CATEGORY_META, CATEGORY_ORDER, categoryIcon as iconFor, categoryLabel as labelFor, formatKsh } from '../../../shared/ui/format';
 
 type StockFilter = 'ALL' | 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK';
 interface InventoryCategory {
@@ -52,7 +52,7 @@ export class AdminInventoryPageComponent {
   protected readonly saving = signal(false);
   protected readonly formError = signal('');
   protected readonly categories: InventoryCategory[] = CATEGORY_ORDER.map(value => ({ value, label: CATEGORY_META[value].short, icon: 'pi-' + CATEGORY_META[value].icon.replace('pi-',''), tone: '' }));
-  protected form: AssetDraft = this.emptyDraft();
+  protected readonly form = signal<AssetDraft>(this.emptyDraft());
   protected readonly filteredAssets = computed(() => {
     const query = this.search().trim().toLowerCase();
     const category = this.selectedCategory();
@@ -118,7 +118,7 @@ export class AdminInventoryPageComponent {
   }
 
   protected edit(asset: Asset): void {
-    this.form = this.draftFromAsset(asset);
+    this.form.set(this.draftFromAsset(asset));
     this.editingId.set(asset.id);
     this.selectedAsset.set(asset);
     this.formError.set('');
@@ -126,7 +126,7 @@ export class AdminInventoryPageComponent {
   }
 
   protected openCreate(): void {
-    this.form = this.emptyDraft();
+    this.form.set(this.emptyDraft());
     this.editingId.set(null);
     this.selectedAsset.set(null);
     this.formError.set('');
@@ -143,17 +143,18 @@ export class AdminInventoryPageComponent {
 
   protected saveAsset(): void {
     if (this.saving()) return;
-    if (this.form.availableQty > this.form.totalQuantity) {
+    const form = this.form();
+    if (form.availableQty > form.totalQuantity) {
       this.formError.set('Available quantity cannot exceed total quantity.');
       return;
     }
-    if (!Number.isFinite(this.form.price) || this.form.price < 0 || !Number.isInteger(this.form.totalQuantity) || !Number.isInteger(this.form.availableQty)) {
+    if (!Number.isFinite(form.price) || form.price < 0 || !Number.isInteger(form.totalQuantity) || !Number.isInteger(form.availableQty)) {
       this.formError.set('Enter a valid price and whole-number quantities.');
       return;
     }
     this.saving.set(true);
     this.formError.set('');
-    const payload = { ...this.form, specifications: {} };
+    const payload = { ...form, specifications: {} };
     const editingId = this.editingId();
     const request = editingId ? this.assetService.update(editingId, payload) : this.assetService.create(payload);
     request.subscribe({
@@ -169,6 +170,10 @@ export class AdminInventoryPageComponent {
         this.formError.set(error?.error?.message ?? 'Unable to save the inventory item. Please try again.');
       }
     });
+  }
+
+  protected updateForm<K extends keyof AssetDraft>(key: K, value: AssetDraft[K]): void {
+    this.form.update(form => ({ ...form, [key]: value }));
   }
 
   protected async deleteAsset(asset: Asset): Promise<void> {

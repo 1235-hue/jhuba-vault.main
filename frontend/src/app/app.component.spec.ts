@@ -2,11 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
-import { provideClientHydration, withIncrementalHydration } from '@angular/platform-browser';
-import { DeferBlockState } from '@angular/core/testing';
 import { Asset, AssetCategory } from './core/models';
-import { API_BASE_URL } from './core/api.service';
-import { LandingPageComponent } from './features/landing-page.component';
+import { LandingPageComponent } from './features/landing/pages/landing-page.component';
 
 function makeAsset(id: string, overrides: Partial<Asset> = {}): Asset {
   return {
@@ -30,19 +27,15 @@ describe('LandingPageComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [LandingPageComponent],
-      providers: [
-        provideRouter([]),
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        provideClientHydration(withIncrementalHydration()),
-        { provide: API_BASE_URL, useValue: '/api' }
-      ]
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()]
     }).compileComponents();
   });
 
-  it('renders the headline and primary sections with a catalogue fallback for empty inventory', async () => {
+  it('renders the headline and primary sections with a catalogue fallback for empty inventory', () => {
     const fixture = TestBed.createComponent(LandingPageComponent);
     const http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    http.expectOne('/api/assets').flush({ success: true, data: [] });
     fixture.detectChanges();
     http.expectOne('/api/assets').flush({ success: true, data: [] });
     fixture.detectChanges();
@@ -82,13 +75,13 @@ describe('LandingPageComponent', () => {
     http.verify();
   });
 
-  it('shows the neutral equipment placeholder when a featured image fails', () => {
+  it('shows the branded image fallback when a featured image fails', () => {
     const fixture = TestBed.createComponent(LandingPageComponent);
     const http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
     http.expectOne('/api/assets').flush({
       success: true,
-      data: [makeAsset('broken', { imageUrl: '/broken-image.png' })]
+      data: [makeAsset('broken', { imageUrl: 'data:image/png;base64,invalid' })]
     });
     fixture.detectChanges();
 

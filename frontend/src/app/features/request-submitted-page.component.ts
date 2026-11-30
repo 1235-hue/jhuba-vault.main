@@ -8,7 +8,7 @@ import { RequestStatus } from '../core/models';
 @Component({
   selector: 'jhub-request-submitted-page',
   standalone: true,
-  imports: [RouterLink, ReqRefPipe, StatusBadgeComponent],
+  imports: [RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './request-submitted-page.component.html',
   styleUrl: './request-submitted-page.component.css'

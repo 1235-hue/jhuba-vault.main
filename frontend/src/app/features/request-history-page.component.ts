@@ -14,7 +14,7 @@ type Filter = 'ALL' | RequestStatus;
 @Component({
   selector: 'jhub-request-history-page',
   standalone: true,
-  imports: [DatePipe, RouterLink, EmptyStateComponent, PageHeaderComponent, ReqRefPipe, StatusBadgeComponent],
+  imports: [DatePipe, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './request-history-page.component.html',
   styleUrl: './request-history-page.component.css'

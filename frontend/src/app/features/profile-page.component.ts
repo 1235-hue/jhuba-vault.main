@@ -20,10 +20,456 @@ import { Role } from '../core/models';
 @Component({
   selector: 'jhub-profile-page',
   standalone: true,
-  imports: [ReactiveFormsModule, PageHeaderComponent],
+  imports: [ReactiveFormsModule, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  templateUrl: './profile-page.component.html',
-  styleUrl: './profile-page.component.css'
+
+  template: `
+    <main class="profile-page page-width">
+
+      <div class="profile-heading">
+        <div>
+          <p class="eyebrow">INNOVATOR PROFILE</p>
+
+          <h1>
+            Your bio-data,
+            <em>your story.</em>
+          </h1>
+
+          <p>
+            Keep your information current so project and loan records stay accountable.
+          </p>
+        </div>
+
+        <a class="arrow-link" routerLink="/app/settings">
+          Settings ↗
+        </a>
+      </div>
+
+      @if (profile.success()) {
+        <div class="notice success" role="status">
+          {{ profile.success() }}
+        </div>
+      }
+
+      @if (profile.error()) {
+        <div class="notice error" role="alert">
+          {{ profile.error() }}
+        </div>
+      }
+
+      <section class="profile-layout">
+
+        <!-- PROFILE IMAGE -->
+        <div class="avatar-card">
+
+          @if (previewUrl) {
+            <img
+              class="avatar-image"
+              [src]="previewUrl"
+              alt="Profile picture"
+            />
+          } @else {
+            <div class="avatar">
+              {{ initials() }}
+            </div>
+          }
+
+          <h2>
+            {{ form.controls.fullName.value || 'Your name' }}
+          </h2>
+
+          <p>
+            {{ form.controls.email.value }}
+          </p>
+
+          <label class="upload-button">
+            {{ uploadingImage ? 'Processing image…' : 'Change profile picture' }}
+
+            <input
+              type="file"
+              accept="image/jpeg,image/png"
+              [disabled]="uploadingImage"
+              (change)="upload($event)"
+            />
+          </label>
+
+          <small>
+            JPG or PNG · automatically compressed · max 1MB
+          </small>
+
+          @if (imageMessage) {
+            <div
+              class="image-message"
+              [class.error]="imageError"
+              [class.success]="!imageError"
+            >
+              {{ imageMessage }}
+            </div>
+          }
+
+        </div>
+
+        <!-- PROFILE FORM -->
+        <form
+          class="profile-form"
+          [formGroup]="form"
+          (ngSubmit)="save()"
+        >
+
+          <div class="form-grid">
+
+            <label>
+              Full name
+
+              <input formControlName="fullName">
+
+              @if (invalid('fullName')) {
+                <small>Full name is required.</small>
+              }
+            </label>
+
+            <label>
+              Official email
+
+              <input
+                type="email"
+                formControlName="email"
+              >
+
+              @if (invalid('email')) {
+                <small>Enter a valid email.</small>
+              }
+            </label>
+
+            <label>
+              Phone number
+
+              <input
+                formControlName="phoneNumber"
+                placeholder="07XXXXXXXX"
+                inputmode="numeric"
+              >
+
+              @if (invalid('phoneNumber')) {
+                <small>
+                  Enter a valid Kenyan phone number, e.g. 0712345678.
+                </small>
+              }
+            </label>
+
+            <label>
+              Identification / student number
+
+              <input formControlName="identificationId">
+            </label>
+
+            <label>
+              Department / track
+
+              <input formControlName="department">
+            </label>
+
+            <label>
+              Primary role
+
+              <input formControlName="primaryRole">
+            </label>
+
+          </div>
+
+          <label>
+            Bio / skill summary
+
+            <textarea
+              rows="5"
+              formControlName="bio"
+              placeholder="Tell the JHUB community what you are working on."
+            ></textarea>
+          </label>
+
+          <label>
+            GitHub / portfolio URL
+
+            <input
+              type="url"
+              formControlName="githubUrl"
+              placeholder="https://"
+            >
+          </label>
+
+          <div class="form-actions">
+
+            <button
+              type="button"
+              class="secondary-button"
+              (click)="cancel()"
+            >
+              Cancel
+            </button>
+
+            <button
+              type="submit"
+              class="primary-button"
+              [disabled]="profile.saving()"
+            >
+              {{ profile.saving() ? 'Saving…' : 'Save profile' }}
+              <span>→</span>
+            </button>
+
+          </div>
+
+        </form>
+
+      </section>
+
+    </main>
+  `,
+
+  styles: [`
+    :host {
+      display: block;
+    }
+
+    .profile-page {
+      padding: 65px 0 110px;
+    }
+
+    .profile-heading {
+      display: flex;
+      justify-content: space-between;
+      align-items: end;
+      margin-bottom: 35px;
+    }
+
+    .eyebrow {
+      color: #3ea945;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      margin: 0 0 18px;
+    }
+
+    .profile-heading h1 {
+      font: 400 clamp(40px, 5vw, 58px)/1.05 Georgia, serif;
+      color: #262571;
+      margin: 0;
+    }
+
+    .profile-heading h1 em {
+      color: #3ea945;
+    }
+
+    .profile-heading p:last-child {
+      color: #667083;
+      font-size: 13px;
+    }
+
+    .arrow-link {
+      color: #262571;
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .profile-layout {
+      display: grid;
+      grid-template-columns: 270px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .avatar-card,
+    .profile-form {
+      background: #fff;
+      border: 1px solid #e6e8ee;
+      padding: 28px;
+    }
+
+    .avatar-card {
+      text-align: center;
+    }
+
+    .avatar {
+      width: 100px;
+      height: 100px;
+      display: grid;
+      place-items: center;
+      margin: 5px auto 18px;
+      background: #e5eafa;
+      color: #262571;
+      font: 38px Georgia, serif;
+      border-radius: 50%;
+    }
+
+    .avatar-image {
+      width: 100px;
+      height: 100px;
+      display: block;
+      object-fit: cover;
+      margin: 5px auto 18px;
+      border-radius: 50%;
+      border: 3px solid #e5eafa;
+    }
+
+    .avatar-card h2 {
+      font: 24px Georgia, serif;
+      color: #262571;
+      margin: 0;
+    }
+
+    .avatar-card p {
+      font-size: 11px;
+      color: #7c8492;
+      word-break: break-word;
+    }
+
+    .upload-button {
+      display: block;
+      border: 1px solid #dce0e8;
+      padding: 11px 8px;
+      color: #262571;
+      font-size: 11px;
+      font-weight: 700;
+      margin-top: 22px;
+      cursor: pointer;
+      transition: 0.2s ease;
+    }
+
+    .upload-button:hover {
+      border-color: #3ea945;
+      background: #f7fff7;
+    }
+
+    .upload-button input {
+      display: none;
+    }
+
+    .avatar-card > small {
+      display: block;
+      color: #9aa1ad;
+      font-size: 9px;
+      margin-top: 10px;
+      line-height: 1.5;
+    }
+
+    .image-message {
+      margin-top: 12px;
+      padding: 9px;
+      font-size: 10px;
+      line-height: 1.4;
+      text-align: left;
+    }
+
+    .image-message.error {
+      color: #a51f20;
+      background: #fff0f0;
+      border-left: 3px solid #e6292a;
+    }
+
+    .image-message.success {
+      color: #26742b;
+      background: #f0fff1;
+      border-left: 3px solid #3ea945;
+    }
+
+    .profile-form {
+      display: grid;
+      gap: 18px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+
+    .profile-form label {
+      display: block;
+      color: #586174;
+      font-size: 11px;
+    }
+
+    .profile-form input,
+    .profile-form textarea {
+      display: block;
+      width: 100%;
+      box-sizing: border-box;
+      border: 1px solid #dce0e8;
+      margin-top: 7px;
+      padding: 12px;
+      outline-color: #3ea945;
+      resize: vertical;
+    }
+
+    .profile-form input:focus,
+    .profile-form textarea:focus {
+      border-color: #3ea945;
+    }
+
+    .profile-form small {
+      display: block;
+      color: #e6292a;
+      margin-top: 5px;
+      font-size: 10px;
+    }
+
+    .form-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .notice {
+      padding: 12px 15px;
+      margin-bottom: 16px;
+      font-size: 12px;
+      background: #fff;
+    }
+
+    .notice.success {
+      border-left: 3px solid #3ea945;
+      color: #26742b;
+    }
+
+    .notice.error {
+      border-left: 3px solid #e6292a;
+      color: #a51f20;
+    }
+
+    @media (max-width: 760px) {
+
+      .profile-page {
+        padding-top: 45px;
+      }
+
+      .profile-heading {
+        display: block;
+      }
+
+      .profile-heading .arrow-link {
+        display: inline-block;
+        margin-top: 18px;
+      }
+
+      .profile-layout {
+        grid-template-columns: 1fr;
+      }
+
+      .form-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .form-actions {
+        justify-content: stretch;
+      }
+
+      .form-actions button {
+        flex: 1;
+        justify-content: center;
+      }
+    }
+  `]
 })
 export class ProfilePageComponent {
 
@@ -54,11 +500,22 @@ export class ProfilePageComponent {
       ]
     ],
 
+    /*
+     * USER ENTERS:
+     *
+     * 0712345678
+     *
+     * We convert it to:
+     *
+     * +254712345678
+     *
+     * before sending it to the backend.
+     */
     phoneNumber: [
       '',
       [
         Validators.required,
-        Validators.pattern(/^[17]\d{8}$/)
+        Validators.pattern(/^07\d{8}$/)
       ]
     ],
 
@@ -668,6 +1125,10 @@ export class ProfilePageComponent {
     return `${base}.${extension}`;
   }
 
+  /**
+   * Convert stored +254 number into
+   * the user-friendly 07XXXXXXXX format.
+   */
   private displayPhoneNumber(
     phone: string
   ): string {
@@ -677,23 +1138,39 @@ export class ProfilePageComponent {
     }
 
     if (phone.startsWith('+254')) {
-      return phone.substring(4);
+      return `0${phone.substring(4)}`;
     }
 
     if (phone.startsWith('254')) {
-      return phone.substring(3);
-    }
-
-    if (phone.startsWith('0')) {
-      return phone.substring(1);
+      return `0${phone.substring(3)}`;
     }
 
     return phone;
   }
 
+  /**
+   * Convert 07XXXXXXXX into +254XXXXXXXXX
+   * before sending to backend.
+   */
   private normalisePhoneNumber(
     phone: string
   ): string {
-    return `+254${phone}`;
+
+    const cleaned =
+      phone.replace(/\D/g, '');
+
+    if (cleaned.startsWith('07')) {
+      return `+254${cleaned.substring(1)}`;
+    }
+
+    if (cleaned.startsWith('254')) {
+      return `+${cleaned}`;
+    }
+
+    if (cleaned.startsWith('7')) {
+      return `+254${cleaned}`;
+    }
+
+    return phone;
   }
 }
