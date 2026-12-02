@@ -26,8 +26,7 @@ type Layout = 'bare' | 'public' | 'app';
 const ADMIN_NAV: NavGroup[] = [
   {
     items: [
-      { label: 'Dashboard', icon: 'pi-th-large', link: '/admin/dashboard' },
-      { label: 'Support Hub', icon: 'pi-headphones', link: '/app/innovation-support' }
+      { label: 'Dashboard', icon: 'pi-th-large', link: '/admin/dashboard' }
     ]
   },
   {
@@ -53,8 +52,7 @@ const INNOVATOR_NAV: NavGroup[] = [
   {
     items: [
       { label: 'Dashboard', icon: 'pi-th-large', link: '/app/dashboard' },
-      { label: 'Catalogue', icon: 'pi-box', link: '/catalogue', also: ['/assets/'] },
-      { label: 'Support Hub', icon: 'pi-headphones', link: '/app/innovation-support' }
+      { label: 'Catalogue', icon: 'pi-box', link: '/catalogue', also: ['/assets/'] }
     ]
   },
   {

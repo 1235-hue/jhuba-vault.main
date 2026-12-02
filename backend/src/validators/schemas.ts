@@ -1,4 +1,4 @@
-import { AssetCategory, RequestStatus, SupportCategory, SupportPriority, SupportStatus } from '@prisma/client';
+import { AssetCategory, InnovationRequestCategory, InnovationRequestPriority, InnovationRequestStatus, RequestStatus, SupportCategory, SupportPriority, SupportStatus } from '@prisma/client';
 import { z } from 'zod';
 
 export const kenyanPhoneNumberSchema = z.string().trim().regex(
@@ -35,6 +35,23 @@ export const assetSchema = z.object({
   path: ['availableQty']
 });
 
+export const assetAvailabilitySchema = z.object({
+  available: z.boolean()
+});
+
+export const assetImportConfirmationSchema = z.object({
+  previewToken: z.string().min(1).max(2048),
+  approveZeroPrice: z.boolean(),
+  rows: z.array(z.object({
+    rowNumber: z.number().int().positive(),
+    name: z.string().trim().min(1).max(120),
+    description: z.string().trim().min(1).max(500),
+    quantity: z.number().int().min(1).max(100000),
+    category: z.nativeEnum(AssetCategory),
+    warningsApproved: z.boolean()
+  })).min(1).max(500)
+});
+
 export const requestSchema = z.object({
   projectName: z.string().trim().min(1).max(120),
   projectAbstract: z.string().trim().min(20).max(5000),
@@ -61,10 +78,6 @@ export const adminRequestSchema = requestSchema.extend({
   innovatorId: z.string().uuid()
 });
 
-export const adminRequestSchema = requestSchema.extend({
-  innovatorId: z.uuid()
-});
-
 export const rejectSchema = z.object({
   rejectionReason: z.string().trim().min(1).max(1000)
 });
@@ -84,6 +97,21 @@ export const adminRequestQuery = statusQuery.extend({
     !query.dateFrom ||
     !query.dateTo ||
     query.dateFrom <= query.dateTo,
+  {
+    message: 'dateFrom must be on or before dateTo',
+    path: ['dateTo']
+  }
+);
+
+export const innovationSupportQuery = z.object({
+  q: z.string().trim().max(100).optional(),
+  status: z.nativeEnum(InnovationRequestStatus).optional(),
+  category: z.nativeEnum(InnovationRequestCategory).optional(),
+  priority: z.nativeEnum(InnovationRequestPriority).optional(),
+  dateFrom: z.iso.date().optional(),
+  dateTo: z.iso.date().optional()
+}).refine(
+  query => !query.dateFrom || !query.dateTo || query.dateFrom <= query.dateTo,
   {
     message: 'dateFrom must be on or before dateTo',
     path: ['dateTo']

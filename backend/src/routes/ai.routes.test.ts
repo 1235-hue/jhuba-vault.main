@@ -1,9 +1,19 @@
 import { createServer, Server } from 'node:http';
 import { AddressInfo } from 'node:net';
 import jwt from 'jsonwebtoken';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Role } from '@prisma/client';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { prisma } from '../config/prisma';
 import { app } from '../app';
 import { env } from '../config/env';
+
+vi.mock('../config/prisma', () => ({
+  prisma: {
+    user: {
+      findUnique: vi.fn()
+    }
+  }
+}));
 
 describe('Ask HUB AI chat route', () => {
   let server: Server;
@@ -32,6 +42,7 @@ describe('Ask HUB AI chat route', () => {
   }, 15_000);
 
   it('validates the chat message shape after authentication', async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({ id: 'test-user', role: Role.INNOVATOR } as never);
     const token = jwt.sign({ userId: 'test-user', role: 'INNOVATOR' }, env.JWT_SECRET);
     const response = await fetch(baseUrl, {
       method: 'POST',

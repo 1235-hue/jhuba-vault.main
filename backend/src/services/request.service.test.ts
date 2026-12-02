@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { requestSchema } from '../validators/schemas';
-import { assertRequestAssetsAvailable } from './request.service';
+import { assertRequestAssetsAvailable, calculateRequestDates } from './request.service';
 
 const request = requestSchema.parse({
   projectName: 'Soil monitor',
@@ -52,5 +52,14 @@ describe('request asset availability validation', () => {
     };
 
     await expect(assertRequestAssetsAvailable(request, db)).resolves.toBeUndefined();
+  });
+});
+
+describe('request loan dates', () => {
+  it('normalizes the start date to UTC midnight and adds the loan duration by calendar day', () => {
+    const dates = calculateRequestDates(request.startDate, request.loanDays);
+
+    expect(dates.startDate.toISOString()).toBe('2026-12-01T00:00:00.000Z');
+    expect(dates.expectedReturn.toISOString()).toBe('2026-12-08T00:00:00.000Z');
   });
 });

@@ -1,7 +1,7 @@
 /* ==========================================================================
    JHUB Africa Vault — design tokens
-   Brand colours come from the JHUB Africa identity (navy, blue, green, red).
-   Everything else in the UI is built from these variables.
+   The Public Catalogue anchors the platform palette: navy, green, white and
+   cool grays. Semantic colors remain distinct for status and feedback.
    ========================================================================== */
 
 :root {
@@ -12,10 +12,11 @@
   --navy-100: #dfdff2;
   --navy-50: #f0f0f9;
 
-  --blue: #2a4695;
-  --blue-700: #223a7c;
-  --blue-100: #d6e0f5;
-  --blue-50: #ecf1fb;
+  /* Compatibility aliases: legacy blue usages resolve to the Catalogue navy. */
+  --blue: var(--navy);
+  --blue-700: var(--navy-700);
+  --blue-100: var(--navy-100);
+  --blue-50: var(--navy-50);
 
   --green: #3ea945;
   --green-700: #2a7a30;
@@ -28,6 +29,7 @@
   --red-50: #fdeef0;
 
   --amber: #a8680b;
+  --amber-700: #8a5200;
   --amber-100: #f8e2b2;
   --amber-50: #fef6e4;
 
@@ -35,8 +37,16 @@
   --violet-100: #e0d6f6;
   --violet-50: #f3effc;
 
+  /* Catalogue asset-category accents, kept as tokens for charts and cards. */
+  --category-computing: #4285c5;
+  --category-networking: #7156a5;
+  --category-av: #dc7b35;
+  --category-office: #b9892e;
+  --category-furniture: #68778b;
+  --category-software: #a54c77;
+
   /* Neutrals (cool, tinted toward the navy) */
-  --ink: #0f1328;
+  --ink: var(--navy);
   --text: #1d2440;
   --text-2: #49526e;
   --text-3: #66708b;
@@ -51,8 +61,25 @@
   /* Roles */
   --primary: var(--navy);
   --primary-hover: var(--navy-700);
-  --link: var(--blue);
-  --focus: #5b7bd6;
+  --primary-active: var(--navy-800);
+  --secondary: var(--violet);
+  --accent: var(--green);
+  --main-background: var(--bg);
+  --surface-card: var(--surface);
+  --sidebar-background: var(--surface);
+  --header-background: var(--surface);
+  --text-primary: var(--ink);
+  --text-secondary: var(--text-2);
+  --text-muted: var(--text-3);
+  --border: var(--line);
+  --divider: var(--line-soft);
+  --success: var(--green-700);
+  --warning: var(--amber-700);
+  --error: var(--red-700);
+  --info: var(--navy-700);
+  --disabled: var(--text-4);
+  --link: var(--navy);
+  --focus: var(--navy);
 
   /* Elevation */
   --shadow-xs: 0 1px 2px rgb(15 19 40 / 0.05);
@@ -67,6 +94,20 @@
   --r-lg: 12px;
   --r-xl: 16px;
   --r-pill: 999px;
+
+  /* Spacing scale follows the Catalogue's 8/16/20/24px rhythm. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-9: 36px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-24: 96px;
 
   /* Type */
   --font: 'Manrope Variable', 'Manrope', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;

@@ -12,7 +12,14 @@ export const RequestStore = signalStore(
   withComputed(({ draft }) => ({
     itemCount: computed(() => draft().items.reduce((total, item) => total + item.quantity, 0)),
     hasItems: computed(() => draft().items.length > 0),
-    expectedReturn: computed(() => { const start = draft().startDate ? new Date(`${draft().startDate}T00:00:00`) : null; if (!start || Number.isNaN(start.getTime())) return ''; start.setDate(start.getDate() + draft().loanDays); return start.toISOString().slice(0, 10); })
+    expectedReturn: computed(() => {
+      const startDate = draft().startDate;
+      if (!startDate) return '';
+      const start = new Date(`${startDate}T00:00:00.000Z`);
+      if (Number.isNaN(start.getTime())) return '';
+      start.setUTCDate(start.getUTCDate() + draft().loanDays);
+      return start.toISOString().slice(0, 10);
+    })
   })),
   withMethods((store) => ({
     addAsset(asset: Asset, quantity = 1): void {

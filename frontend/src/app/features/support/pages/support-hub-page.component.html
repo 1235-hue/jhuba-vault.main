@@ -18,7 +18,7 @@
       </div>
 
       @if (notice()) { <div class="support-alert success-alert" role="status"><i class="pi pi-check-circle" aria-hidden="true"></i>{{ notice() }}<button type="button" (click)="clearNotice()" aria-label="Dismiss message">×</button></div> }
-      @if (error()) { <div class="support-alert error-alert" role="alert"><i class="pi pi-exclamation-circle" aria-hidden="true"></i>{{ error() }}</div> }
+      @if (error()) { <div class="support-alert error-alert" role="alert"><i class="pi pi-exclamation-circle" aria-hidden="true"></i>{{ error() }}@if (retryableLoadError()) { <button type="button" class="alert-retry" (click)="retryLoad()">Try again</button> }</div> }
 
       <div class="admin-workspace">
         <section class="queue-panel" aria-labelledby="queue-heading">
@@ -119,7 +119,7 @@
 
       <div class="container support-content">
         @if (notice()) { <div class="support-alert success-alert" role="status"><i class="pi pi-check-circle" aria-hidden="true"></i>{{ notice() }}<button type="button" (click)="clearNotice()" aria-label="Dismiss message">×</button></div> }
-        @if (error()) { <div class="support-alert error-alert" role="alert"><i class="pi pi-exclamation-circle" aria-hidden="true"></i>{{ error() }}</div> }
+        @if (error()) { <div class="support-alert error-alert" role="alert"><i class="pi pi-exclamation-circle" aria-hidden="true"></i>{{ error() }}@if (retryableLoadError()) { <button type="button" class="alert-retry" (click)="retryLoad()">Try again</button> }</div> }
 
         <div class="innovator-grid">
           <section id="new-request" class="new-request-card" aria-labelledby="new-request-heading">
@@ -127,12 +127,20 @@
             <form (submit)="submitRequest($event)">
               <label class="field"><span>Request type</span><select [(ngModel)]="draft.category" name="category" required>@for (topic of categoryOptions; track topic.id) { <option [ngValue]="topic.category">{{ topic.title }}</option> }</select><small>{{ categoryPrompt() }}</small></label>
               <label class="field"><span>Request title</span><input [(ngModel)]="draft.title" name="title" required minlength="4" maxlength="160" placeholder="Briefly describe what you need help with" /></label>
-              <div class="field project-field"><div class="project-field-heading"><label for="support-project">Project or innovation</label><button type="button" class="project-toggle" (click)="toggleProjectForm()">{{ showProjectForm() ? 'Cancel' : '+ Add a project' }}</button></div><select id="support-project" [(ngModel)]="draft.projectId" name="projectId" required><option value="" disabled>Select an active project</option>@for (project of projects(); track project.id) { <option [value]="project.id">{{ project.name }}</option> }</select>@if (!projects().length) { <small>No active project yet. Add one here to continue.</small> }</div>
+              <div class="field project-field">
+                <div class="project-field-heading"><label for="support-project">Project or innovation</label><button type="button" class="project-toggle" (click)="toggleProjectForm()">{{ showProjectForm() ? 'Cancel' : '+ Add a project' }}</button></div>
+                <select id="support-project" [(ngModel)]="draft.projectId" name="projectId" required [disabled]="projectsLoading()">
+                  <option value="" disabled>Select an active project</option>
+                  @for (project of projects(); track project.id) { <option [value]="project.id">{{ project.name }}</option> }
+                </select>
+                @if (projectsLoading()) { <small>Loading your active projects…</small> }
+                @else if (!projects().length) { <small>No active project yet. Add one here to continue.</small> }
+              </div>
               @if (showProjectForm()) { <div class="add-project-panel"><label for="new-support-project">New project name</label><input id="new-support-project" [(ngModel)]="newProjectName" [ngModelOptions]="{ standalone: true }" name="new-support-project" maxlength="120" placeholder="e.g. Smart irrigation prototype" /><small>This project will be marked active and linked to your account.</small><button type="button" class="btn btn-secondary" [disabled]="savingProject() || newProjectName.trim().length < 2" (click)="createProject()">{{ savingProject() ? 'Adding project…' : 'Add and select project' }}</button></div> }
               <label class="field"><span>Describe the problem</span><textarea [(ngModel)]="draft.description" name="description" required minlength="10" maxlength="5000" rows="5" placeholder="What are you trying to do, what have you tried, and what outcome would help?"></textarea></label>
               <label class="field"><span>Details for this request type <em>Optional</em></span><textarea [(ngModel)]="draft.context" name="context" maxlength="3000" rows="3" [placeholder]="categoryPrompt()"></textarea></label>
               <p class="privacy-hint"><i class="pi pi-lock" aria-hidden="true"></i> Don’t include passwords, private keys, or sensitive personal data.</p>
-              <button type="submit" class="btn btn-primary submit-request" [disabled]="busy() || !projects().length"><i class="pi pi-send" aria-hidden="true"></i> {{ busy() ? 'Sending request…' : 'Send request to JHUB' }}</button>
+              <button type="submit" class="btn btn-primary submit-request" [disabled]="busy() || projectsLoading() || !projects().length || draft.title.trim().length < 4 || draft.description.trim().length < 10"><i class="pi pi-send" aria-hidden="true"></i> {{ busy() ? 'Sending request…' : 'Send request to JHUB' }}</button>
             </form>
           </section>
 

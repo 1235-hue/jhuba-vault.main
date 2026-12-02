@@ -1,5 +1,17 @@
 import { Asset } from '@prisma/client';
 import { prisma } from '../config/prisma';
+import { HttpError } from '../middleware/errors';
+
+type AssetInventory = Pick<Asset, 'totalQuantity' | 'availableQty'>;
+type AssetInventoryUpdate = Partial<AssetInventory>;
+
+export function assertAssetInventoryUpdate(current: AssetInventory, update: AssetInventoryUpdate, heldQuantity: number): void {
+  const nextTotalQuantity = update.totalQuantity ?? current.totalQuantity;
+  const nextAvailableQty = update.availableQty ?? current.availableQty;
+  if (heldQuantity + nextAvailableQty > nextTotalQuantity) {
+    throw new HttpError(422, 'INVALID_INVENTORY', 'Total quantity cannot be lower than available and allocated inventory');
+  }
+}
 
 export interface AssetListFilters {
   search?: string;

@@ -61,7 +61,7 @@
             @for (status of requestStatuses; track status) {
               <path [attr.d]="seriesPath(status)" fill="none" [attr.stroke]="statusColor(status)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
               @for (point of chartActivity(); track point.month; let index = $index) {
-                <circle [attr.cx]="chartX(index)" [attr.cy]="chartY(requestStatusCount(point, status))" r="3.5" [attr.fill]="statusColor(status)" stroke="#fff" stroke-width="1.5">
+                <circle [attr.cx]="chartX(index)" [attr.cy]="chartY(requestStatusCount(point, status))" r="3.5" [attr.fill]="statusColor(status)" stroke="var(--surface)" stroke-width="1.5">
                   <title>{{ point.label }} · {{ statusLabel(status) }}: {{ requestStatusCount(point, status) }}</title>
                 </circle>
               }

@@ -8,10 +8,10 @@ Express + TypeScript + Prisma + PostgreSQL backend for the existing Angular appl
    `CLIENT_URL`, and `PORT`. For image uploads, also set `CLOUDINARY_CLOUD_NAME`,
    `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` using credentials from your
    Cloudinary dashboard. Keep this file private; it is ignored by Git.
-2. Start PostgreSQL locally, or run `docker compose up --build` from the
-   repository root to start PostgreSQL and the API together. Compose optionally
-   reads `backend/.env` into the API container. The container applies pending
-   Prisma migrations before it starts.
+2. Ensure PostgreSQL is running and reachable through `DATABASE_URL`, then run
+   `docker compose up --build` from the repository root to start the API.
+   Compose optionally reads `backend/.env` into the API container. The container
+   applies pending Prisma migrations before it starts.
 3. Run `npm install` inside `backend/`.
 4. Run `npx prisma generate`.
 5. Run `npx prisma migrate deploy` for the existing migration history.

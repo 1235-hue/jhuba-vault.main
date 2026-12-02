@@ -55,10 +55,12 @@ export class SupportHubPageComponent implements OnInit {
 
   protected readonly requests = signal<SupportRequest[]>([]);
   protected readonly projects = signal<SupportProject[]>([]);
+  protected readonly projectsLoading = signal(true);
   protected readonly showProjectForm = signal(false);
   protected readonly savingProject = signal(false);
   protected readonly activeRequest = signal<SupportRequest | null>(null);
   protected readonly loading = signal(true);
+  protected readonly retryableLoadError = signal(false);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly notice = signal('');
@@ -127,12 +129,18 @@ export class SupportHubPageComponent implements OnInit {
   }
 
   protected loadProjects(): void {
+    this.projectsLoading.set(true);
     this.supportService.listProjects().subscribe({
       next: projects => {
         this.projects.set(projects);
         if (!projects.some(project => project.id === this.draft.projectId)) this.draft.projectId = projects[0]?.id ?? '';
+        this.projectsLoading.set(false);
       },
-      error: () => this.error.set('Your active projects could not be loaded. Refresh the page or contact the Vault administrator.')
+      error: () => {
+        this.error.set('Your active projects could not be loaded. Refresh the page or contact the Vault administrator.');
+        this.retryableLoadError.set(true);
+        this.projectsLoading.set(false);
+      }
     });
   }
 
@@ -168,6 +176,7 @@ export class SupportHubPageComponent implements OnInit {
   protected loadRequests(): void {
     this.loading.set(true);
     this.error.set('');
+    this.retryableLoadError.set(false);
     const request$ = this.isAdmin() ? this.supportService.listAdmin() : this.supportService.listMine();
     request$.subscribe({
       next: requests => {
@@ -178,13 +187,32 @@ export class SupportHubPageComponent implements OnInit {
       },
       error: () => {
         this.error.set('Support requests could not be loaded. Check that the server is running and try again.');
+        this.retryableLoadError.set(true);
         this.loading.set(false);
       }
     });
   }
 
+  protected retryLoad(): void {
+    this.loadRequests();
+    if (!this.isAdmin()) this.loadProjects();
+  }
+
   protected submitRequest(event: Event): void {
     event.preventDefault();
+    if (this.busy()) return;
+    if (!this.draft.projectId) {
+      this.error.set('Select or add an active project before submitting your request.');
+      return;
+    }
+    if (this.draft.title.trim().length < 4) {
+      this.error.set('Request title must be at least 4 characters.');
+      return;
+    }
+    if (this.draft.description.trim().length < 10) {
+      this.error.set('Describe the problem in at least 10 characters.');
+      return;
+    }
     this.busy.set(true);
     this.error.set('');
     this.notice.set('');

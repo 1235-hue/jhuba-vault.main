@@ -156,7 +156,7 @@ import { BrandLogoComponent } from '../../../shared/ui/brand-logo.component';
     :host {
       display: block;
       min-height: 100vh;
-      background: var(--paper);
+      background: var(--bg);
     }
 
     .auth-page {
@@ -186,9 +186,10 @@ import { BrandLogoComponent } from '../../../shared/ui/brand-logo.component';
     .login-card {
       min-width: 0;
       overflow: hidden;
-      background: #fff;
-      border-radius: 20px;
-      box-shadow: 0 14px 28px #17203318;
+      background: var(--surface);
+      border: 1px solid var(--line-soft);
+      border-radius: var(--r-xl);
+      box-shadow: var(--shadow-md);
     }
 
     .intro-card {
@@ -257,7 +258,7 @@ import { BrandLogoComponent } from '../../../shared/ui/brand-logo.component';
     .intro-copy p,
     .login-heading p {
       margin: 0;
-      color: #667083;
+      color: var(--text-3);
       font-size: 14px;
       line-height: 1.55;
     }
@@ -278,7 +279,7 @@ import { BrandLogoComponent } from '../../../shared/ui/brand-logo.component';
       display: flex;
       align-items: center;
       gap: 12px;
-      color: #303c50;
+      color: var(--text-2);
       font-size: 12px;
     }
 
@@ -288,10 +289,10 @@ import { BrandLogoComponent } from '../../../shared/ui/brand-logo.component';
       width: 36px;
       height: 36px;
       place-items: center;
-      color: var(--blue);
-      background: #f0f4ff;
-      border: 1px solid #dce7ff;
-      border-radius: 9px;
+      color: var(--navy);
+      background: var(--navy-50);
+      border: 1px solid var(--navy-100);
+      border-radius: var(--r-md);
       font-size: 15px;
     }
 
@@ -306,7 +307,7 @@ import { BrandLogoComponent } from '../../../shared/ui/brand-logo.component';
 
     .benefits small {
       margin-top: 3px;
-      color: #78849a;
+      color: var(--text-3);
       font-size: 11px;
     }
 
@@ -406,7 +407,7 @@ import { BrandLogoComponent } from '../../../shared/ui/brand-logo.component';
       width: 110px;
       height: 110px;
       border-radius: 18px;
-      background: #2a4695c9;
+      background: color-mix(in srgb, var(--navy) 80%, transparent);
       transform: rotate(35deg);
     }
 
@@ -431,13 +432,13 @@ import { BrandLogoComponent } from '../../../shared/ui/brand-logo.component';
 
     .login-card label {
       display: block;
-      color: #4f5c70;
+      color: var(--text-2);
       font-size: 11px;
       font-weight: 650;
     }
 
     .required-mark {
-      color: var(--green);
+      color: var(--green-700);
     }
 
     .login-card input {
@@ -445,14 +446,21 @@ import { BrandLogoComponent } from '../../../shared/ui/brand-logo.component';
       height: 42px;
       padding: 0 13px;
       color: var(--ink);
-      border: 1px solid #dce2eb;
-      border-radius: 10px;
-      outline-color: var(--blue);
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+      border-radius: var(--r-md);
+      outline: none;
       font-size: 12px;
+      transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+    }
+
+    .login-card input:focus-visible {
+      border-color: var(--focus);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 16%, transparent);
     }
 
     .login-card input::placeholder {
-      color: #9aa8bf;
+      color: var(--text-3);
     }
 
     .input-wrap {
@@ -466,7 +474,7 @@ import { BrandLogoComponent } from '../../../shared/ui/brand-logo.component';
       position: absolute;
       left: 14px;
       z-index: 1;
-      color: #91a1bb;
+      color: var(--text-3);
       font-size: 14px;
     }
 
@@ -481,9 +489,15 @@ import { BrandLogoComponent } from '../../../shared/ui/brand-logo.component';
       width: 30px;
       height: 30px;
       place-items: center;
-      color: #91a1bb;
+      color: var(--text-3);
       border: 0;
       background: transparent;
+      border-radius: var(--r-sm);
+    }
+
+    .password-toggle:focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
     }
 
     .password-toggle + input,
@@ -494,7 +508,7 @@ import { BrandLogoComponent } from '../../../shared/ui/brand-logo.component';
     .login-card small {
       display: block;
       margin-top: 5px;
-      color: #e6292a;
+      color: var(--red-700);
       font-size: 10px;
     }
 
@@ -508,21 +522,21 @@ import { BrandLogoComponent } from '../../../shared/ui/brand-logo.component';
       align-items: center;
       padding: 0 12px;
       color: var(--navy);
-      background: #f3f5f7;
-      border: 1px solid #dce2eb;
+      background: var(--surface-2);
+      border: 1px solid var(--line-strong);
       border-right: 0;
-      border-radius: 8px 0 0 8px;
+      border-radius: var(--r-md) 0 0 var(--r-md);
       font-size: 12px;
     }
 
     .phone-input input {
-      border-radius: 0 8px 8px 0;
+      border-radius: 0 var(--r-md) var(--r-md) 0;
     }
 
     .phone-help {
       display: block;
       margin-top: 5px;
-      color: #8d95a3;
+      color: var(--text-3);
       font-size: 10px;
       font-weight: 400;
     }
@@ -533,13 +547,28 @@ import { BrandLogoComponent } from '../../../shared/ui/brand-logo.component';
       justify-content: center;
       gap: 10px;
       margin-top: 1px;
-      color: #fff;
-      background: var(--blue);
+      color: var(--surface);
+      background: var(--primary);
       border: 0;
-      border-radius: 10px;
-      box-shadow: 0 3px 5px #1720332b;
+      border-radius: var(--r-md);
+      box-shadow: var(--shadow-xs);
       font-size: 13px;
       font-weight: 650;
+      transition: background-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
+    }
+
+    .submit-button:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+
+    .submit-button:active:not(:disabled) {
+      background: var(--primary-active);
+      transform: translateY(1px);
+    }
+
+    .submit-button:focus-visible {
+      outline: 3px solid color-mix(in srgb, var(--focus) 32%, transparent);
+      outline-offset: 3px;
     }
 
     .submit-button:disabled {
@@ -554,22 +583,28 @@ import { BrandLogoComponent } from '../../../shared/ui/brand-logo.component';
     }
 
     .form-alert.error {
-      color: #a51f20;
-      background: #fff0f0;
-      border-left: 3px solid #e6292a;
+      color: var(--red-700);
+      background: var(--red-50);
+      border-left: 3px solid var(--red);
     }
 
     .form-foot {
       margin: 27px 0 30px;
-      color: #78849a;
+      color: var(--text-3);
       font-size: 11px;
       text-align: center;
     }
 
     .form-foot a {
       margin-left: 5px;
-      color: var(--blue);
+      color: var(--link);
       font-weight: 750;
+    }
+
+    .form-foot a:focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 3px;
+      border-radius: var(--r-xs);
     }
 
     .card-footer {
@@ -578,8 +613,8 @@ import { BrandLogoComponent } from '../../../shared/ui/brand-logo.component';
       justify-content: space-between;
       gap: 10px;
       padding-top: 18px;
-      color: #91a0b7;
-      border-top: 1px solid #edf0f4;
+      color: var(--text-4);
+      border-top: 1px solid var(--line-soft);
       font-size: 10px;
     }
 

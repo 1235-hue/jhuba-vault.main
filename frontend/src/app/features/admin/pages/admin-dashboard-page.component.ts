@@ -7,9 +7,8 @@ import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { ReqRefPipe } from '../../../shared/ui/req-ref.pipe';
 import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
-import { categoryLabel, statusLabel } from '../../../shared/ui/format';
+import { categoryAccent, categoryLabel, statusLabel } from '../../../shared/ui/format';
 
-const categoryColors = ['#262571', '#3ea945', '#2a4695', '#e0a02a', '#d92d3a', '#6445bd', '#2aa6a6'];
 const requestStatuses = [RequestStatus.PENDING, RequestStatus.APPROVED, RequestStatus.REJECTED] as const;
 
 @Component({
@@ -37,7 +36,7 @@ export class AdminDashboardPageComponent {
 
   protected readonly categoryDistribution = computed(() =>
     (this.metrics()?.categoryDistribution ?? [])
-      .map((item, index) => ({ ...item, color: categoryColors[index % categoryColors.length] }))
+      .map(item => ({ ...item, color: categoryAccent(item.category) }))
       .filter(item => item.quantity > 0)
   );
 
@@ -45,7 +44,7 @@ export class AdminDashboardPageComponent {
 
   protected readonly donutBackground = computed(() => {
     const total = this.categoryTotal();
-    if (!total) return '#e9ecf2';
+    if (!total) return 'var(--line)';
     let offset = 0;
     const slices = this.categoryDistribution().map(item => {
       const start = offset;
@@ -109,9 +108,9 @@ export class AdminDashboardPageComponent {
   }
 
   protected statusColor(status: RequestStatus): string {
-    if (status === RequestStatus.PENDING) return '#e0a02a';
-    if (status === RequestStatus.APPROVED) return '#2a4695';
-    return '#d92d3a';
+    if (status === RequestStatus.PENDING) return 'var(--amber)';
+    if (status === RequestStatus.APPROVED) return 'var(--green-700)';
+    return 'var(--red-700)';
   }
 
   protected requestStatusCount(point: { pending: number; approved: number; rejected: number }, status: (typeof requestStatuses)[number]): number {

@@ -27,6 +27,16 @@ export const CATEGORY_ORDER: AssetCategory[] = [
   AssetCategory.SOFTWARE
 ];
 
+const CATEGORY_ACCENTS: Record<AssetCategory, string> = {
+  [AssetCategory.IOT_PROTOTYPING]: 'var(--green)',
+  [AssetCategory.COMPUTING_PERIPHERALS]: 'var(--category-computing)',
+  [AssetCategory.NETWORKING_INFRASTRUCTURE]: 'var(--category-networking)',
+  [AssetCategory.AV_PRESENTATION]: 'var(--category-av)',
+  [AssetCategory.OFFICE_SUPPLIES]: 'var(--category-office)',
+  [AssetCategory.FURNITURE]: 'var(--category-furniture)',
+  [AssetCategory.SOFTWARE]: 'var(--category-software)'
+};
+
 export function categoryLabel(category: AssetCategory | string): string {
   return CATEGORY_META[category as AssetCategory]?.label ?? String(category).replaceAll('_', ' ').toLowerCase();
 }
@@ -36,8 +46,7 @@ export function categoryShort(category: AssetCategory | string): string {
 }
 
 export function categoryAccent(category: AssetCategory | string): string {
-  const index = CATEGORY_ORDER.indexOf(category as AssetCategory);
-  return ['#3ea945', '#4285c5', '#7156a5', '#dc7b35', '#b9892e', '#68778b', '#a54c77'][Math.max(index, 0) % 7];
+  return CATEGORY_ACCENTS[category as AssetCategory] ?? 'var(--green)';
 }
 
 export function categoryIcon(category: AssetCategory | string): string {

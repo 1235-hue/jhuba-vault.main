@@ -13,7 +13,7 @@
 .public-header-inner {
   display: flex;
   align-items: center;
-  gap: 32px;
+  gap: var(--space-8);
   max-width: 1200px;
   min-height: 72px;
   margin-inline: auto;
@@ -22,7 +22,7 @@
 
 .public-brand img { width: auto; height: 46px; }
 
-.public-menu { display: flex; flex: 1; align-items: center; gap: 24px; }
+.public-menu { display: flex; flex: 1; align-items: center; gap: var(--space-6); }
 .public-nav { display: flex; gap: 4px; }
 
 .public-nav a {
@@ -35,7 +35,7 @@
 
 .public-nav a:hover { background: var(--line-soft); color: var(--ink); }
 .public-nav a.active { color: var(--navy); background: var(--navy-50); }
-.public-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.public-actions { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; }
 .public-toggle { display: none; margin-left: auto; }
 .public-main { min-height: 60vh; background: var(--surface); }
 
@@ -121,7 +121,7 @@
 .nav-link {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   min-height: 40px;
   padding: 0 12px;
   border-radius: var(--r-md);
@@ -160,7 +160,7 @@
   z-index: 40;
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: var(--space-4);
   height: var(--topbar-h);
   padding: 0 var(--page-gutter);
   border-bottom: 1px solid var(--line);
@@ -219,7 +219,7 @@
 .menu-item {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   width: 100%;
   min-height: 38px;
   padding: 0 10px;

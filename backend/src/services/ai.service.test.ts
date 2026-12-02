@@ -176,7 +176,10 @@ describe('Ask HUB AI chat service', () => {
     const result = await runAssistantChat(userMessage, identity, runtime(data, fetcher));
 
     expect(prepareRequest).toHaveBeenCalledOnce();
-    expect(result.results).toEqual([{ type: 'prepared_request', item: { request, assets: [] } }]);
+    expect(result.results).toEqual([{
+      type: 'prepared_request',
+      item: { request: { ...request, startDate: new Date('2026-12-01T00:00:00.000Z') }, assets: [] }
+    }]);
   });
 
   it('rejects unauthorized admin navigation intents before returning a route', async () => {

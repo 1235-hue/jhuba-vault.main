@@ -6,6 +6,7 @@ dist/
 **/.angular/
 .env
 .env.*
+!backend/.env.example
 backend/.env
 coverage/
 **/coverage/

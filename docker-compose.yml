@@ -6,11 +6,8 @@ services:
       - path: ./backend/.env
         required: false
     restart: unless-stopped
-    env_file:
-      - ./backend/.env
     environment:
       NODE_ENV: production
-      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/jhub_africa_vault?schema=public
       JWT_SECRET: ${JWT_SECRET:-local-development-secret-change-before-production}
       JWT_EXPIRES_IN: 1d
       CLIENT_URL: ${CLIENT_URL:-http://localhost:4200}

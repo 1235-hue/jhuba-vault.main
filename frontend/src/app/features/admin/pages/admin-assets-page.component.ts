@@ -267,13 +267,17 @@ export class AdminAssetsPageComponent {
   }
 
   protected toggleAvailability(asset: Asset): void {
-    const availableQty = asset.availableQty ? 0 : asset.totalQuantity;
+    const available = asset.availableQty === 0;
     this.busyId.set(asset.id);
-    this.assetService.update(asset.id, { availableQty }).subscribe({
+    this.assetService.setAvailability(asset.id, available).subscribe({
       next: updated => {
         this.assets.update(list => list.map(item => (item.id === updated.id ? updated : item)));
         this.busyId.set(null);
-        this.toast.success(availableQty ? `${asset.name} is available again.` : `${asset.name} is marked unavailable.`);
+        this.toast.success(
+          available && !updated.availableQty
+            ? `${asset.name} has no units available because all inventory is allocated.`
+            : available ? `${asset.name} is available again.` : `${asset.name} is marked unavailable.`
+        );
       },
       error: () => {
         this.busyId.set(null);

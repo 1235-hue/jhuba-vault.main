@@ -77,6 +77,14 @@ type AssetReader = {
   };
 };
 
+export function calculateRequestDates(startDate: Date, loanDays: number): { startDate: Date; expectedReturn: Date } {
+  const normalizedStartDate = new Date(startDate);
+  normalizedStartDate.setUTCHours(0, 0, 0, 0);
+  const expectedReturn = new Date(normalizedStartDate);
+  expectedReturn.setUTCDate(expectedReturn.getUTCDate() + loanDays);
+  return { startDate: normalizedStartDate, expectedReturn };
+}
+
 export async function assertRequestAssetsAvailable(input: RequestInput, db: AssetReader): Promise<void> {
   const assetIds = input.items.map(item => item.assetId);
   if (new Set(assetIds).size !== assetIds.length) {
@@ -104,9 +112,7 @@ export async function createRequestForInnovator(
   innovatorId: string,
   actorId?: string
 ) {
-  const startDate = new Date(`${input.startDate}T00:00:00.000Z`);
-  const expectedReturn = new Date(startDate);
-  expectedReturn.setDate(expectedReturn.getDate() + input.loanDays);
+  const { startDate, expectedReturn } = calculateRequestDates(input.startDate, input.loanDays);
 
   return prisma.$transaction(async tx => {
     const innovator = await tx.user.findUnique({

@@ -12,6 +12,7 @@ import {
   ReactiveFormsModule,
   Validators
 } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 
 import { ProfileStore } from '../data-access/profile.store';
 import { AuthStore } from '../../auth/data-access/auth.store';
@@ -21,7 +22,7 @@ import { MediaService, MediaUpload, UploadProgress } from '../../../core/media.s
 @Component({
   selector: 'jhub-profile-page',
   standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
 
   template: `
@@ -41,7 +42,7 @@ import { MediaService, MediaUpload, UploadProgress } from '../../../core/media.s
           </p>
         </div>
 
-        <a class="arrow-link" routerLink="/app/settings">
+        <a class="btn btn-ghost arrow-link" routerLink="/app/settings">
           Settings ↗
         </a>
       </div>
@@ -83,7 +84,7 @@ import { MediaService, MediaUpload, UploadProgress } from '../../../core/media.s
             {{ form.controls.email.value }}
           </p>
 
-          <label class="upload-button">
+          <label class="btn btn-secondary upload-button">
             {{ uploadingImage() ? 'Uploading ' + uploadProgress() + '%' : 'Change profile picture' }}
 
             <input
@@ -209,7 +210,7 @@ import { MediaService, MediaUpload, UploadProgress } from '../../../core/media.s
 
             <button
               type="button"
-              class="secondary-button"
+              class="btn btn-secondary"
               (click)="cancel()"
             >
               Cancel
@@ -217,7 +218,7 @@ import { MediaService, MediaUpload, UploadProgress } from '../../../core/media.s
 
             <button
               type="submit"
-              class="primary-button"
+              class="btn btn-primary"
               [disabled]="profile.saving()"
             >
               {{ profile.saving() ? 'Saving…' : 'Save profile' }}
@@ -236,61 +237,68 @@ import { MediaService, MediaUpload, UploadProgress } from '../../../core/media.s
   styles: [`
     :host {
       display: block;
+      color: var(--text);
+      font-family: var(--font);
+      font-size: var(--fs-base);
+      line-height: 1.55;
     }
 
     .profile-page {
-      padding: 65px 0 110px;
+      padding: var(--space-16) 0 var(--space-24);
     }
 
     .profile-heading {
       display: flex;
       justify-content: space-between;
       align-items: end;
-      margin-bottom: 35px;
+      margin-bottom: var(--space-9);
     }
 
     .eyebrow {
-      color: #3ea945;
-      font-size: 10px;
-      font-weight: 800;
-      letter-spacing: 2px;
-      margin: 0 0 18px;
+      color: var(--green-700);
+      font-size: var(--fs-xs);
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      margin: 0 0 var(--space-5);
     }
 
     .profile-heading h1 {
-      font: 400 clamp(40px, 5vw, 58px)/1.05 Georgia, serif;
-      color: #262571;
+      color: var(--navy);
+      font-family: var(--font);
+      font-size: var(--fs-2xl);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
       margin: 0;
     }
 
     .profile-heading h1 em {
-      color: #3ea945;
+      color: var(--green-700);
+      font-style: normal;
     }
 
     .profile-heading p:last-child {
-      color: #667083;
-      font-size: 13px;
+      color: var(--text-2);
+      font-size: var(--fs-md);
     }
 
     .arrow-link {
-      color: #262571;
       text-decoration: none;
-      font-size: 12px;
-      font-weight: 700;
     }
 
     .profile-layout {
       display: grid;
       grid-template-columns: 270px 1fr;
-      gap: 20px;
+      gap: var(--space-5);
       align-items: start;
     }
 
     .avatar-card,
     .profile-form {
-      background: #fff;
-      border: 1px solid #e6e8ee;
-      padding: 28px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--r-lg);
+      padding: var(--space-6);
     }
 
     .avatar-card {
@@ -303,9 +311,11 @@ import { MediaService, MediaUpload, UploadProgress } from '../../../core/media.s
       display: grid;
       place-items: center;
       margin: 5px auto 18px;
-      background: #e5eafa;
-      color: #262571;
-      font: 38px Georgia, serif;
+      background: var(--navy-50);
+      color: var(--navy);
+      font-family: var(--font);
+      font-size: var(--fs-2xl);
+      font-weight: 700;
       border-radius: 50%;
     }
 
@@ -316,36 +326,35 @@ import { MediaService, MediaUpload, UploadProgress } from '../../../core/media.s
       object-fit: cover;
       margin: 5px auto 18px;
       border-radius: 50%;
-      border: 3px solid #e5eafa;
+      border: 3px solid var(--navy-100);
     }
 
     .avatar-card h2 {
-      font: 24px Georgia, serif;
-      color: #262571;
+      color: var(--ink);
+      font-size: var(--fs-lg);
+      font-weight: 700;
+      line-height: 1.3;
       margin: 0;
     }
 
     .avatar-card p {
-      font-size: 11px;
-      color: #7c8492;
+      font-size: var(--fs-sm);
+      color: var(--text-3);
       word-break: break-word;
     }
 
     .upload-button {
-      display: block;
-      border: 1px solid #dce0e8;
-      padding: 11px 8px;
-      color: #262571;
-      font-size: 11px;
-      font-weight: 700;
+      display: inline-flex;
+      width: 100%;
+      align-items: center;
+      justify-content: center;
       margin-top: 22px;
       cursor: pointer;
-      transition: 0.2s ease;
     }
 
     .upload-button:hover {
-      border-color: #3ea945;
-      background: #f7fff7;
+      border-color: var(--green);
+      background: var(--green-50);
     }
 
     .upload-button input {
@@ -354,8 +363,8 @@ import { MediaService, MediaUpload, UploadProgress } from '../../../core/media.s
 
     .avatar-card > small {
       display: block;
-      color: #9aa1ad;
-      font-size: 9px;
+      color: var(--text-3);
+      font-size: var(--fs-xs);
       margin-top: 10px;
       line-height: 1.5;
     }
@@ -363,38 +372,39 @@ import { MediaService, MediaUpload, UploadProgress } from '../../../core/media.s
     .image-message {
       margin-top: 12px;
       padding: 9px;
-      font-size: 10px;
+      font-size: var(--fs-sm);
       line-height: 1.4;
       text-align: left;
     }
 
     .image-message.error {
-      color: #a51f20;
-      background: #fff0f0;
-      border-left: 3px solid #e6292a;
+      color: var(--red-700);
+      background: var(--red-50);
+      border-left: 3px solid var(--red);
     }
 
     .image-message.success {
-      color: #26742b;
-      background: #f0fff1;
-      border-left: 3px solid #3ea945;
+      color: var(--green-700);
+      background: var(--green-50);
+      border-left: 3px solid var(--green);
     }
 
     .profile-form {
       display: grid;
-      gap: 18px;
+      gap: var(--space-5);
     }
 
     .form-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 18px;
+      gap: var(--space-5);
     }
 
     .profile-form label {
       display: block;
-      color: #586174;
-      font-size: 11px;
+      color: var(--text);
+      font-size: var(--fs-sm);
+      font-weight: 600;
     }
 
     .profile-form input,
@@ -402,16 +412,25 @@ import { MediaService, MediaUpload, UploadProgress } from '../../../core/media.s
       display: block;
       width: 100%;
       box-sizing: border-box;
-      border: 1px solid #dce0e8;
+      min-height: 40px;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--r-md);
       margin-top: 7px;
-      padding: 12px;
-      outline-color: #3ea945;
+      padding: 10px 12px;
+      background: var(--surface);
+      color: var(--ink);
+      font: inherit;
+      font-size: var(--fs-base);
+      font-weight: 400;
+      line-height: 1.5;
       resize: vertical;
     }
 
     .profile-form input:focus,
     .profile-form textarea:focus {
-      border-color: #3ea945;
+      border-color: var(--focus);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 16%, transparent);
+      outline: none;
     }
 
     .phone-input {
@@ -424,23 +443,26 @@ import { MediaService, MediaUpload, UploadProgress } from '../../../core/media.s
       display: flex;
       align-items: center;
       padding: 0 12px;
-      border: 1px solid #dce0e8;
+      border: 1px solid var(--line-strong);
       border-right: 0;
-      background: #f7f8fb;
-      color: #586174;
+      border-radius: var(--r-md) 0 0 var(--r-md);
+      background: var(--surface-2);
+      color: var(--text-2);
+      font-size: var(--fs-base);
     }
 
     .phone-input input {
       flex: 1;
       min-width: 0;
       margin-top: 0;
+      border-radius: 0 var(--r-md) var(--r-md) 0;
     }
 
     .profile-form small {
       display: block;
-      color: #e6292a;
+      color: var(--red-700);
       margin-top: 5px;
-      font-size: 10px;
+      font-size: var(--fs-xs);
     }
 
     .form-actions {
@@ -453,18 +475,18 @@ import { MediaService, MediaUpload, UploadProgress } from '../../../core/media.s
     .notice {
       padding: 12px 15px;
       margin-bottom: 16px;
-      font-size: 12px;
-      background: #fff;
+      font-size: var(--fs-sm);
+      background: var(--surface);
     }
 
     .notice.success {
-      border-left: 3px solid #3ea945;
-      color: #26742b;
+      border-left: 3px solid var(--green);
+      color: var(--green-700);
     }
 
     .notice.error {
-      border-left: 3px solid #e6292a;
-      color: #a51f20;
+      border-left: 3px solid var(--red);
+      color: var(--red-700);
     }
 
     @media (max-width: 760px) {
@@ -478,7 +500,7 @@ import { MediaService, MediaUpload, UploadProgress } from '../../../core/media.s
       }
 
       .profile-heading .arrow-link {
-        display: inline-block;
+        display: inline-flex;
         margin-top: 18px;
       }
 

@@ -1,23 +1,25 @@
-import { Router, Request, Response, NextFunction } from 'express';
+import { Router, Request, Response, NextFunction, RequestHandler } from 'express';
 import { randomUUID } from 'node:crypto';
 import bcrypt from 'bcrypt';
 import multer from 'multer';
-import { CommentVisibility, InnovationRequestCategory, InnovationRequestPriority, InnovationRequestStatus, Prisma, RequestStatus, Role } from '@prisma/client';
-import { prisma } from '../config/prisma';
+import { CommentVisibility, InnovationRequestCategory, InnovationRequestPriority, InnovationRequestStatus, Prisma, RequestStatus, Role, SupportProjectStatus, SupportStatus, SupportUpdateKind, SupportUpdateVisibility } from '@prisma/client';
+import { prisma, withDatabaseTimeout } from '../config/prisma';
 import { HttpError } from '../middleware/errors';
 import { requireAuth, requireRole } from '../middleware/auth';
-import { adminRequestQuery, adminRequestSchema, adminSearchQuery, assetSchema, kenyanPhoneNumberSchema, loginSchema, registerSchema, rejectSchema, requestSchema, statusQuery, supportAdminQuery, supportProjectSchema, supportReplySchema, supportRequestSchema, supportStatusSchema } from '../validators/schemas';
+import { adminRequestQuery, adminRequestSchema, adminSearchQuery, assetAvailabilitySchema, assetImportConfirmationSchema, assetSchema, innovationSupportQuery, kenyanPhoneNumberSchema, loginSchema, registerSchema, rejectSchema, requestSchema, statusQuery, supportAdminQuery, supportProjectSchema, supportReplySchema, supportRequestSchema, supportStatusSchema } from '../validators/schemas';
 import { signToken } from '../utils/jwt';
 import { audit } from '../services/audit.service';
 import { sendApprovalEmail } from '../services/mail.service';
 import { markOverdueRequests } from '../services/overdue.service';
 import { deleteImage, uploadImage } from '../services/media.service';
 import { isSupportedImageFile } from '../services/image-validation';
-import { listAssets } from '../services/asset.service';
-import { createRequestForInnovator, getRequestById, getRequestForInnovator, includeRequest, listInnovatorRequests } from '../services/request.service';
+import { assertAssetInventoryUpdate, listAssets } from '../services/asset.service';
+import { confirmAssetImport, previewAssetImport } from '../services/asset-import.service';
+import { createRequestForInnovator, getRequestById, getRequestForInnovator, listInnovatorRequests } from '../services/request.service';
 import assistantRouter from './ai.routes';
 
 const router = Router();
+router.use('/ai', assistantRouter);
 const routeId = (req: Request): string => { const value = req.params.id; return Array.isArray(value) ? value[0] : value; };
 const admin = [requireAuth, requireRole(Role.ADMIN)];
 const innovator = [requireAuth, requireRole(Role.INNOVATOR)];
@@ -85,7 +87,100 @@ router.patch('/users/me', requireAuth, async (req, res) => { const body = req.bo
 router.get('/assets', async (req, res) => { const search = typeof req.query.search === 'string' ? req.query.search : undefined; const category = typeof req.query.category === 'string' ? req.query.category : undefined; const availability = typeof req.query.availability === 'string' ? req.query.availability : undefined; const assets = await listAssets({ search, category, availability }); res.json({ success: true, data: assets.map(asset => publicAsset(asset)) }); });
 router.get('/assets/:id', async (req, res) => { const asset = await prisma.asset.findUnique({ where: { id: req.params.id } }); if (!asset) throw new HttpError(404, 'ASSET_NOT_FOUND', 'Asset not found'); res.json({ success: true, data: publicAsset(asset) }); });
 router.post('/assets', ...admin, async (req, res) => { const input = assetSchema.parse(req.body); const asset = await prisma.asset.create({ data: input }); await audit(prisma, req.auth!.userId, 'ASSET_CREATED', 'Asset', asset.id, { assetTag: asset.assetTag }); res.status(201).json({ success: true, data: asset }); });
-router.patch('/assets/:id', ...admin, async (req, res) => { const id = routeId(req); const input = assetSchema.partial().parse(req.body); const current = await prisma.asset.findUnique({ where: { id } }); if (!current) throw new HttpError(404, 'ASSET_NOT_FOUND', 'Asset not found'); if (input.availableQty !== undefined && input.availableQty > (input.totalQuantity ?? current.totalQuantity)) throw new HttpError(422, 'INVALID_INVENTORY', 'Available quantity cannot exceed total quantity'); const asset = await prisma.asset.update({ where: { id }, data: input }); await audit(prisma, req.auth!.userId, 'ASSET_UPDATED', 'Asset', asset.id, input as Prisma.InputJsonValue); res.json({ success: true, data: asset }); });
+const assetImportUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    if (!/\.(csv|xlsx)$/i.test(file.originalname)) {
+      cb(new HttpError(415, 'INVALID_IMPORT_TYPE', 'Choose a .csv or .xlsx file.'));
+      return;
+    }
+    cb(null, true);
+  }
+}).single('file');
+const parseAssetImportUpload: RequestHandler = (req, res, next) => {
+  assetImportUpload(req, res, error => {
+    if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') {
+      next(new HttpError(413, 'IMPORT_FILE_TOO_LARGE', 'Choose a spreadsheet smaller than 10 MB.'));
+      return;
+    }
+    if (error instanceof multer.MulterError) {
+      next(new HttpError(400, 'INVALID_IMPORT_UPLOAD', 'Upload one spreadsheet using the file field.'));
+      return;
+    }
+    next(error);
+  });
+};
+router.post('/assets/import/preview', ...admin, parseAssetImportUpload, async (req, res) => {
+  if (!req.file) throw new HttpError(400, 'IMPORT_FILE_REQUIRED', 'A spreadsheet file is required.');
+  const data = await previewAssetImport(req.file, req.auth!.userId);
+  res.json({ success: true, data });
+});
+router.post('/assets/import/confirm', ...admin, parseAssetImportUpload, async (req, res) => {
+  if (!req.file) throw new HttpError(400, 'IMPORT_FILE_REQUIRED', 'A spreadsheet file is required.');
+  if (typeof req.body.confirmation !== 'string') throw new HttpError(422, 'INVALID_IMPORT_CONFIRMATION', 'Import confirmation details are required.');
+  let confirmationBody: unknown;
+  try {
+    confirmationBody = JSON.parse(req.body.confirmation);
+  } catch {
+    throw new HttpError(422, 'INVALID_IMPORT_CONFIRMATION', 'Import confirmation details must be valid JSON.');
+  }
+  const confirmation = assetImportConfirmationSchema.parse(confirmationBody);
+  const data = await confirmAssetImport(req.file, req.auth!.userId, confirmation);
+  res.json({ success: true, data });
+});
+router.patch('/assets/:id', ...admin, async (req, res) => {
+  const id = routeId(req);
+  const input = assetSchema.partial().parse(req.body);
+  const asset = await prisma.$transaction(async tx => {
+    const current = await tx.asset.findUnique({ where: { id } });
+    if (!current) throw new HttpError(404, 'ASSET_NOT_FOUND', 'Asset not found');
+    const held = await tx.requestItem.aggregate({
+      where: {
+        assetId: id,
+        request: { status: { in: [RequestStatus.APPROVED, RequestStatus.CHECKED_OUT, RequestStatus.OVERDUE] } }
+      },
+      _sum: { quantity: true }
+    });
+    assertAssetInventoryUpdate(current, input, held._sum.quantity ?? 0);
+    const updated = await tx.asset.updateMany({
+      where: { id, totalQuantity: current.totalQuantity, availableQty: current.availableQty },
+      data: input
+    });
+    if (!updated.count) throw new HttpError(409, 'INVENTORY_CHANGED', 'Inventory changed while this asset was being updated. Refresh and try again.');
+    const saved = await tx.asset.findUniqueOrThrow({ where: { id } });
+    await audit(tx, req.auth!.userId, 'ASSET_UPDATED', 'Asset', saved.id, input as Prisma.InputJsonValue);
+    return saved;
+  });
+  res.json({ success: true, data: asset });
+});
+router.patch('/assets/:id/availability', ...admin, async (req, res) => {
+  const available = assetAvailabilitySchema.parse(req.body).available;
+  const id = routeId(req);
+  const asset = await prisma.$transaction(async tx => {
+    const current = await tx.asset.findUnique({ where: { id } });
+    if (!current) throw new HttpError(404, 'ASSET_NOT_FOUND', 'Asset not found');
+    const held = await tx.requestItem.aggregate({
+      where: {
+        assetId: id,
+        request: { status: { in: [RequestStatus.APPROVED, RequestStatus.CHECKED_OUT, RequestStatus.OVERDUE] } }
+      },
+      _sum: { quantity: true }
+    });
+    const heldQuantity = held._sum.quantity ?? 0;
+    const availableQty = available ? current.totalQuantity - heldQuantity : 0;
+    if (availableQty < 0) throw new HttpError(409, 'INVALID_INVENTORY', 'Allocated inventory exceeds the asset total');
+    const updated = await tx.asset.updateMany({
+      where: { id, totalQuantity: current.totalQuantity, availableQty: current.availableQty },
+      data: { availableQty }
+    });
+    if (!updated.count) throw new HttpError(409, 'INVENTORY_CHANGED', 'Inventory changed while this asset was being updated. Refresh and try again.');
+    const saved = await tx.asset.findUniqueOrThrow({ where: { id } });
+    await audit(tx, req.auth!.userId, available ? 'ASSET_MARKED_AVAILABLE' : 'ASSET_MARKED_UNAVAILABLE', 'Asset', id, { availableQty });
+    return saved;
+  });
+  res.json({ success: true, data: asset });
+});
 router.delete('/assets/:id', ...admin, async (req, res) => { const count = await prisma.requestItem.count({ where: { assetId: req.params.id } }); if (count) throw new HttpError(409, 'ASSET_HAS_HISTORY', 'Asset cannot be deleted because it has request history'); await prisma.asset.delete({ where: { id: req.params.id } }); await audit(prisma, req.auth!.userId, 'ASSET_DELETED', 'Asset', req.params.id); res.status(204).send(); });
 
 router.post('/requests', ...innovator, async (req, res) => {
@@ -175,10 +270,74 @@ router.get('/admin/requests', ...admin, async (req, res) => {
     }
   });
 });
-router.patch('/admin/requests/:id/approve', ...admin, async (req, res) => { const approved = await prisma.$transaction(async tx => { const request = await tx.assetRequest.findUnique({ where: { id: req.params.id }, include: includeRequest }); if (!request) throw new HttpError(404, 'REQUEST_NOT_FOUND', 'Request not found'); if (request.status !== RequestStatus.PENDING) throw new HttpError(409, 'INVALID_STATUS', 'Only pending requests can be approved'); for (const item of request.requestItems) { const updated = await tx.asset.updateMany({ where: { id: item.assetId, availableQty: { gte: item.quantity } }, data: { availableQty: { decrement: item.quantity } } }); if (updated.count !== 1) throw new HttpError(409, 'INSUFFICIENT_INVENTORY', `Insufficient inventory for asset ${item.assetId}`); } const result = await tx.assetRequest.update({ where: { id: request.id }, data: { status: RequestStatus.APPROVED }, include: includeRequest }); await audit(tx, req.auth!.userId, 'REQUEST_APPROVED', 'AssetRequest', result.id); return result; }); const user = approved.innovator; void sendApprovalEmail(user.email, approved.projectName, approved.id).catch(error => console.error('Approval email failed', error)); res.json({ success: true, data: approved }); });
-router.patch('/admin/requests/:id/reject', ...admin, async (req, res) => { const input = rejectSchema.parse(req.body); const result = await prisma.$transaction(async tx => { const request = await tx.assetRequest.findUnique({ where: { id: req.params.id } }); if (!request) throw new HttpError(404, 'REQUEST_NOT_FOUND', 'Request not found'); if (request.status !== RequestStatus.PENDING) throw new HttpError(409, 'INVALID_STATUS', 'Only pending requests can be rejected'); const updated = await tx.assetRequest.update({ where: { id: request.id }, data: { status: RequestStatus.REJECTED, rejectionReason: input.rejectionReason }, include: includeRequest }); await audit(tx, req.auth!.userId, 'REQUEST_REJECTED', 'AssetRequest', updated.id, { rejectionReason: input.rejectionReason }); return updated; }); res.json({ success: true, data: result }); });
+router.patch('/admin/requests/:id/approve', ...admin, async (req, res) => {
+  const approved = await prisma.$transaction(async tx => {
+    const request = await tx.assetRequest.findUnique({ where: { id: req.params.id }, include: includeRequest });
+    if (!request) throw new HttpError(404, 'REQUEST_NOT_FOUND', 'Request not found');
+    if (request.status !== RequestStatus.PENDING) throw new HttpError(409, 'INVALID_STATUS', 'Only pending requests can be approved');
+    const claimed = await tx.assetRequest.updateMany({
+      where: { id: request.id, status: RequestStatus.PENDING },
+      data: { status: RequestStatus.APPROVED }
+    });
+    if (!claimed.count) throw new HttpError(409, 'INVALID_STATUS', 'Only pending requests can be approved');
+    for (const item of request.requestItems) {
+      const updated = await tx.asset.updateMany({
+        where: { id: item.assetId, availableQty: { gte: item.quantity } },
+        data: { availableQty: { decrement: item.quantity } }
+      });
+      if (updated.count !== 1) throw new HttpError(409, 'INSUFFICIENT_INVENTORY', `Insufficient inventory for asset ${item.assetId}`);
+    }
+    const result = await tx.assetRequest.findUniqueOrThrow({ where: { id: request.id }, include: includeRequest });
+    await audit(tx, req.auth!.userId, 'REQUEST_APPROVED', 'AssetRequest', result.id);
+    return result;
+  });
+  const user = approved.innovator;
+  void sendApprovalEmail(user.email, approved.projectName, approved.id).catch(error => console.error('Approval email failed', error));
+  res.json({ success: true, data: approved });
+});
+router.patch('/admin/requests/:id/reject', ...admin, async (req, res) => {
+  const input = rejectSchema.parse(req.body);
+  const result = await prisma.$transaction(async tx => {
+    const request = await tx.assetRequest.findUnique({ where: { id: req.params.id } });
+    if (!request) throw new HttpError(404, 'REQUEST_NOT_FOUND', 'Request not found');
+    if (request.status !== RequestStatus.PENDING) throw new HttpError(409, 'INVALID_STATUS', 'Only pending requests can be rejected');
+    const updated = await tx.assetRequest.updateMany({
+      where: { id: request.id, status: RequestStatus.PENDING },
+      data: { status: RequestStatus.REJECTED, rejectionReason: input.rejectionReason }
+    });
+    if (!updated.count) throw new HttpError(409, 'INVALID_STATUS', 'Only pending requests can be rejected');
+    const rejected = await tx.assetRequest.findUniqueOrThrow({ where: { id: request.id }, include: includeRequest });
+    await audit(tx, req.auth!.userId, 'REQUEST_REJECTED', 'AssetRequest', rejected.id, { rejectionReason: input.rejectionReason });
+    return rejected;
+  });
+  res.json({ success: true, data: result });
+});
 router.patch('/admin/requests/:id/checkout', ...admin, async (req, res) => { const result = await prisma.assetRequest.updateMany({ where: { id: req.params.id, status: RequestStatus.APPROVED }, data: { status: RequestStatus.CHECKED_OUT } }); if (!result.count) throw new HttpError(409, 'INVALID_STATUS', 'Only approved requests can be checked out'); const request = await prisma.assetRequest.findUnique({ where: { id: req.params.id }, include: includeRequest }); await audit(prisma, req.auth!.userId, 'REQUEST_CHECKED_OUT', 'AssetRequest', req.params.id); res.json({ success: true, data: request }); });
-router.patch('/admin/requests/:id/return', ...admin, async (req, res) => { const result = await prisma.$transaction(async tx => { const request = await tx.assetRequest.findUnique({ where: { id: req.params.id }, include: { requestItems: true } }); if (!request) throw new HttpError(404, 'REQUEST_NOT_FOUND', 'Request not found'); if (request.status !== RequestStatus.CHECKED_OUT) throw new HttpError(409, 'INVALID_STATUS', 'Only checked-out requests can be returned'); for (const item of request.requestItems) { const asset = await tx.asset.findUnique({ where: { id: item.assetId } }); if (!asset) throw new HttpError(404, 'ASSET_NOT_FOUND', 'Requested asset no longer exists'); await tx.asset.update({ where: { id: item.assetId }, data: { availableQty: Math.min(asset.availableQty + item.quantity, asset.totalQuantity) } }); } return tx.assetRequest.update({ where: { id: request.id }, data: { status: RequestStatus.RETURNED, actualReturn: new Date() }, include: includeRequest }); }); await audit(prisma, req.auth!.userId, 'REQUEST_RETURNED', 'AssetRequest', result.id); res.json({ success: true, data: result }); });
+router.patch('/admin/requests/:id/return', ...admin, async (req, res) => {
+  const result = await prisma.$transaction(async tx => {
+    const request = await tx.assetRequest.findUnique({ where: { id: req.params.id }, include: { requestItems: true } });
+    if (!request) throw new HttpError(404, 'REQUEST_NOT_FOUND', 'Request not found');
+    if (request.status !== RequestStatus.CHECKED_OUT) throw new HttpError(409, 'INVALID_STATUS', 'Only checked-out requests can be returned');
+    const returned = await tx.assetRequest.updateMany({
+      where: { id: request.id, status: RequestStatus.CHECKED_OUT },
+      data: { status: RequestStatus.RETURNED, actualReturn: new Date() }
+    });
+    if (!returned.count) throw new HttpError(409, 'INVALID_STATUS', 'Only checked-out requests can be returned');
+    for (const item of request.requestItems) {
+      const asset = await tx.asset.findUnique({ where: { id: item.assetId } });
+      if (!asset) throw new HttpError(404, 'ASSET_NOT_FOUND', 'Requested asset no longer exists');
+      const restored = await tx.asset.updateMany({
+        where: { id: item.assetId, availableQty: { lte: asset.totalQuantity - item.quantity } },
+        data: { availableQty: { increment: item.quantity } }
+      });
+      if (!restored.count) throw new HttpError(409, 'INVALID_INVENTORY', 'Returned inventory would exceed the asset total');
+    }
+    const updated = await tx.assetRequest.findUniqueOrThrow({ where: { id: request.id }, include: includeRequest });
+    await audit(tx, req.auth!.userId, 'REQUEST_RETURNED', 'AssetRequest', updated.id);
+    return updated;
+  });
+  res.json({ success: true, data: result });
+});
 
 router.get('/admin/dashboard', ...admin, async (_req, res) => {
   await markOverdueRequests();
@@ -407,38 +566,33 @@ router.get('/innovation-hub/projects', requireAuth, async (req, res) => {
 });
 
 router.get('/innovation-hub/requests', requireAuth, async (req, res) => {
-  const search = typeof req.query.q === 'string' ? req.query.q.trim() : '';
-  const statusFilter = typeof req.query.status === 'string' ? req.query.status.toUpperCase() : '';
-  const categoryFilter = typeof req.query.category === 'string' ? req.query.category.toUpperCase() : '';
-  const priorityFilter = typeof req.query.priority === 'string' ? req.query.priority.toUpperCase() : '';
-  const dateFrom = typeof req.query.dateFrom === 'string' ? new Date(req.query.dateFrom) : null;
-  const dateTo = typeof req.query.dateTo === 'string' ? new Date(req.query.dateTo) : null;
+  const query = innovationSupportQuery.parse(req.query);
+  const dateFrom = query.dateFrom ? new Date(`${query.dateFrom}T00:00:00.000Z`) : undefined;
+  const dateToExclusive = query.dateTo ? new Date(`${query.dateTo}T00:00:00.000Z`) : undefined;
+  dateToExclusive?.setUTCDate(dateToExclusive.getUTCDate() + 1);
+  const dateFilter = dateFrom || dateToExclusive ? {
+    ...(dateFrom ? { gte: dateFrom } : {}),
+    ...(dateToExclusive ? { lt: dateToExclusive } : {})
+  } : undefined;
 
-  const status = Object.values(InnovationRequestStatus).find(value => value === statusFilter);
-  const category = Object.values(InnovationRequestCategory).find(value => value === categoryFilter);
-  const priority = Object.values(InnovationRequestPriority).find(value => value === priorityFilter);
-  const dateFilter = dateFrom && dateTo && !Number.isNaN(dateFrom.getTime()) && !Number.isNaN(dateTo.getTime())
-    ? { gte: dateFrom, lte: new Date(new Date(dateTo).setHours(23, 59, 59, 999)) }
-    : undefined;
-
-  const textConditions: Prisma.InnovationSupportRequestWhereInput = search ? {
+  const textConditions: Prisma.InnovationSupportRequestWhereInput = query.q ? {
     OR: [
-      { referenceCode: { contains: search, mode: 'insensitive' } },
-      { id: { contains: search, mode: 'insensitive' } },
-      { title: { contains: search, mode: 'insensitive' } },
-      { description: { contains: search, mode: 'insensitive' } },
-      { country: { contains: search, mode: 'insensitive' } },
-      { project: { name: { contains: search, mode: 'insensitive' } } },
-      { createdBy: { OR: [{ fullName: { contains: search, mode: 'insensitive' } }, { email: { contains: search, mode: 'insensitive' } }] } }
+      { referenceCode: { contains: query.q, mode: 'insensitive' } },
+      { id: { contains: query.q, mode: 'insensitive' } },
+      { title: { contains: query.q, mode: 'insensitive' } },
+      { description: { contains: query.q, mode: 'insensitive' } },
+      { country: { contains: query.q, mode: 'insensitive' } },
+      { project: { name: { contains: query.q, mode: 'insensitive' } } },
+      { createdBy: { OR: [{ fullName: { contains: query.q, mode: 'insensitive' } }, { email: { contains: query.q, mode: 'insensitive' } }] } }
     ]
   } : {};
 
   const requests = await prisma.innovationSupportRequest.findMany({
     where: {
       ...textConditions,
-      ...(status ? { status } : {}),
-      ...(category ? { category } : {}),
-      ...(priority ? { priority } : {}),
+      ...(query.status ? { status: query.status } : {}),
+      ...(query.category ? { category: query.category } : {}),
+      ...(query.priority ? { priority: query.priority } : {}),
       ...(dateFilter ? { createdAt: dateFilter } : {}),
       ...(req.auth!.role === Role.ADMIN ? {} : { createdById: req.auth!.userId })
     },
@@ -641,7 +795,7 @@ router.post('/innovation-hub/requests/:id/feedback', ...innovator, async (req, r
   if (current.createdById !== req.auth!.userId) throw new HttpError(403, 'SUPPORT_REQUEST_ACCESS_DENIED', 'You cannot submit feedback for this request');
   if (!['COMPLETED', 'CLOSED'].includes(current.status)) throw new HttpError(409, 'FEEDBACK_NOT_AVAILABLE', 'Feedback is available after completion');
   if (current.feedback) throw new HttpError(409, 'FEEDBACK_ALREADY_SUBMITTED', 'Feedback has already been submitted');
-  const feedback = await prisma.supportFeedback.create({ data: { requestId: id, authorId: req.auth!.userId, rating, comment } });
+  const feedback = await prisma.innovationSupportFeedback.create({ data: { requestId: id, authorId: req.auth!.userId, rating, comment } });
   await audit(prisma, req.auth!.userId, 'INNOVATION_SUPPORT_REQUEST_FEEDBACK_SUBMITTED', 'InnovationSupportRequest', id, { rating });
   res.status(201).json({ success: true, data: feedback });
 });

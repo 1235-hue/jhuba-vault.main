@@ -83,6 +83,10 @@ export class AssetService {
     return this.http.patch<ApiResponse<Asset>>(`${API_URL}/assets/${id}`, asset).pipe(map(response => response.data));
   }
 
+  setAvailability(id: string, available: boolean): Observable<Asset> {
+    return this.http.patch<ApiResponse<Asset>>(`${API_URL}/assets/${id}/availability`, { available }).pipe(map(response => response.data));
+  }
+
   remove(id: string): Observable<void> {
     return this.http.delete<void>(`${API_URL}/assets/${id}`);
   }
